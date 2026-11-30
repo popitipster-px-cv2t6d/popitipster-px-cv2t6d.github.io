@@ -1132,4 +1132,141 @@ render();
 })();
 </script>
 
+<script>
+/* v34: (1) Combinada sugerida sube a 65-80% mezclando mercados del mismo partido (resultado/goles/ambos marcan de una unica distribucion de marcadores + corners como pata independiente). La de cuota alta queda debajo.
+        (2) Las mejores apuestas de cada partido ya no son solo goles: entran corners, doble oportunidad y menos de 4,5 goles en el chip principal, en MEJOR APUESTA y en el pick del Analisis. Aditivo. */
+(function(){
+function grp34(k){return k=="c95"||k=="cu95"?"cor":(k=="1"||k=="2"||k=="D"||k=="W"||k.slice(0,2)=="dc"?"res":(k=="BY"||k=="BN"||k=="by"||k=="bn"?"am":"gol"))}
+
+/* mercados extra sincronos: doble oportunidad y menos de 4,5 (distribucion de marcadores) */
+function extraLegs34(p){var m=p.markets,r=m.match_result,L=[];if(!r)return L;
+ L.push({n:"Doble oportunidad: "+p.event.home_team+" o empate",p:r.prob_home+r.prob_draw,k:"dc1X"});
+ L.push({n:"Doble oportunidad: empate o "+p.event.away_team,p:r.prob_draw+r.prob_away,k:"dcX2"});
+ L.push({n:"Doble oportunidad: "+p.event.home_team+" o "+p.event.away_team,p:r.prob_home+r.prob_away,k:"dc12"});
+ var M=scoreMat(p);if(M){var s=0;for(var i=0;i<M.length;i++)for(var j=0;j<M.length;j++)if(i+j<5)s+=M[i][j];L.push({n:"Menos de 4,5 goles",p:s*100,k:"u45"})}
+ return L}
+
+/* (2a) chip principal de cada partido: goles/resultado + corners + doble oportunidad + menos de 4,5 */
+best=function(p){var L=legs(p).filter(function(l){return ["1","2","o25","u25","by","bn","c95","cu95"].indexOf(l.k)>=0});L=L.concat(extraLegs34(p));L.sort(function(a,b){return b.p-a.p});return L[0]};
+
+/* (2b) MEJOR APUESTA DEL PARTIDO: mismos mercados de antes + corners + doble oportunidad + menos de 4,5 */
+bestPick=function(p,od){var m=p.markets,r=m.match_result,o=m.over_under,e=p.event;
+ var C=[[e.home_team+" gana",r.prob_home,"home_win"],["Empate",r.prob_draw,"draw"],[e.away_team+" gana",r.prob_away,"away_win"],
+ ["Más de 1,5 goles",o.prob_over_15,"over_15_goals"],["Menos de 1,5 goles",100-o.prob_over_15,"under_15_goals"],["Más de 2,5 goles",o.prob_over_25,"over_25_goals"],["Menos de 2,5 goles",100-o.prob_over_25,"under_25_goals"],["Más de 3,5 goles",o.prob_over_35,"over_35_goals"],["Menos de 3,5 goles",100-o.prob_over_35,"under_35_goals"],
+ ["Ambos marcan: Sí",m.btts.prob_yes,"btts_yes"],["Ambos marcan: No",100-m.btts.prob_yes,"btts_no"]];
+ var cn=m.corners;if(cn){C.push(["Más de 9,5 córners",cn.prob_over_95,"corners_over_95"],["Menos de 9,5 córners",100-cn.prob_over_95,"corners_under_95"])}
+ C.push([e.home_team+" o empate",r.prob_home+r.prob_draw,"dc_1x"],["Empate o "+e.away_team,r.prob_draw+r.prob_away,"dc_x2"],[e.home_team+" o "+e.away_team,r.prob_home+r.prob_away,"dc_12"]);
+ extraLegs34(p).forEach(function(l){if(l.k=="u45")C.push([l.n,l.p,"under_45_goals"])});
+ var R=C.map(function(c){var q=od&&od[c[2]]?od[c[2]]:null;return{n:c[0],p:c[1],q:q,v:q?c[1]/100*q-1:null}}).filter(function(c){return c.p>=45&&c.p<=90});
+ var W=R.filter(function(c){return c.q&&c.q>=1.3});
+ if(W.length){W.sort(function(a,b){return b.v-a.v});return {x:W[0],odds:true}}
+ R.sort(function(a,b){return b.p-a.p});return R[0]?{x:R[0],odds:false}:null};
+
+/* (2c) pick del Análisis: mismos mercados de antes + corners + doble oportunidad + menos de 4,5 */
+a26pick=function(p,z){var m=p.markets,r=m.match_result,o=m.over_under,b=m.btts,C=[];function add(n,p,k){if(a26num(p)&&p>0&&p<100)C.push({n:n,p:p,k:k,q:z.odds&&z.odds[k]})}if(r){add(p.event.home_team+' gana',r.prob_home,'home_win');add('Empate',r.prob_draw,'draw');add(p.event.away_team+' gana',r.prob_away,'away_win')}if(o){add('Más de 1,5 goles',o.prob_over_15,'over_15_goals');add('Menos de 2,5 goles',100-o.prob_over_25,'under_25_goals');add('Más de 2,5 goles',o.prob_over_25,'over_25_goals');add('Menos de 3,5 goles',100-o.prob_over_35,'under_35_goals')}if(b){add('Ambos marcan: Sí',b.prob_yes,'btts_yes');add('Ambos marcan: No',100-b.prob_yes,'btts_no')}var cn=m.corners;if(cn){add('Más de 9,5 córners',cn.prob_over_95);add('Menos de 9,5 córners',100-cn.prob_over_95)}if(r){add(p.event.home_team+' o empate',r.prob_home+r.prob_draw);add('Empate o '+p.event.away_team,r.prob_draw+r.prob_away)}extraLegs34(p).forEach(function(l){if(l.k=="u45")add(l.n,l.p)});C=C.filter(function(x){return x.p>=45&&x.p<=90});C.sort(function(a,b){return b.p-a.p});var x=C[0];if(!x)return 'Sin una selección utilizable en los mercados del modelo.';var h='Si tengo que quedarme con una selección, me inclino por <b>'+esc(x.n)+'</b>. El modelo actual de la app le asigna un '+a26fmt(x.p)+'%. Cuota de equilibrio de esa estimación: '+(100/x.p).toFixed(2).replace('.',',')+'. ';var age=z.oddsAt?Date.now()-new Date(z.oddsAt).getTime():Infinity;if(a26num(x.q)&&x.q>1&&age<=60*60000&&age>=-60000){h+='Ahora bien, una cosa es que me incline por esa opción y otra pagar cualquier cuota. La recibida es <b>'+x.q.toFixed(2).replace('.',',')+'</b> (fuente: '+hhmm(z.oddsAt)+', '+date25(z.oddsAt)+'). ';h+=x.q>100/x.p?'El precio supera el equilibrio del modelo, pero esa diferencia depende de que su probabilidad sea correcta. No es valor garantizado.':'<b>Sin apuesta a ese precio</b>: no supera el equilibrio del modelo.'}else{h+='Sin cuota reciente con hora verificable: <b>no se puede evaluar el precio ni recomendar apostar</b>.'}return h+' Es una selección orientativa, no una apuesta segura. La cuota puede haber cambiado.'};
+
+/* (1) Combinadas: mismo partido, mercados mezclados (resultado/goles/ambos marcan de una unica distribucion de marcadores; corners con 3 lineas como pata independiente).
+       Ficha: Conservadora/Equilibrada/Atrevida renovadas con mercados variados. Pestaña Combinada: sugerida 65-80%. */
+function legs34(p){var M=scoreMat(p);if(!M)return null;var e=p.event,m=p.markets,r=m.match_result,o=m.over_under;if(!r||!o||!m.btts)return null;
+ var hf=r.prob_home>=r.prob_away,F=hf?e.home_team:e.away_team;
+ return {M:M,L:[["D",F+" o empate",hf?function(i,j){return i>=j}:function(i,j){return j>=i},"res"],
+ ["W","Gana "+F,hf?function(i,j){return i>j}:function(i,j){return j>i},"res"],
+ ["O15","Más de 1,5 goles",function(i,j){return i+j>1},"gol"],
+ ["U45","Menos de 4,5 goles",function(i,j){return i+j<5},"gol"],
+ ["G",o.prob_over_25>=50?"Más de 2,5 goles":"Menos de 2,5 goles",o.prob_over_25>=50?function(i,j){return i+j>2}:function(i,j){return i+j<3},"gol"],
+ ["B",m.btts.prob_yes>=50?"Ambos marcan: Sí":"Ambos marcan: No",m.btts.prob_yes>=50?function(i,j){return i>0&&j>0}:function(i,j){return i==0||j==0},"am"]]}}
+function jpr34(M,fs){var s=0;for(var i=0;i<10;i++)for(var j=0;j<10;j++){var ok=1;for(var k=0;k<fs.length;k++)if(!fs[k](i,j)){ok=0;break}if(ok)s+=M[i][j]}return s}
+function cornerOpts34(p){var cn=p.markets.corners;if(!cn)return [];var o=[];
+ [["Más de 8,5 córners",cn.prob_over_85],["Menos de 8,5 córners",100-cn.prob_over_85],
+  ["Más de 9,5 córners",cn.prob_over_95],["Menos de 9,5 córners",100-cn.prob_over_95],
+  ["Más de 10,5 córners",cn.prob_over_105],["Menos de 10,5 córners",100-cn.prob_over_105]].forEach(function(x){if(x[1]!=null&&x[1]>3&&x[1]<97)o.push({n:x[0],k:"cor",g:"cor",p:x[1]})});
+ return o}
+function comboCands34(p){var x=legs34(p);if(!x)return [];var M=x.M,by={};x.L.forEach(function(l){by[l[0]]=l});
+ var SETS=[["D","O15"],["D","U45"],["D","G"],["D","B"],["W","O15"],["W","U45"],["W","G"],["W","B"],["D","G","B"],["W","G","B"],["O15","B"],["G","B"]];
+ var cors=[null].concat(cornerOpts34(p)),out=[];
+ SETS.forEach(function(s){var ls=s.map(function(k){return by[k]}),fs=ls.map(function(l){return l[2]});
+  var marg=ls.map(function(l){return jpr34(M,[l[2]])*100}),pj=jpr34(M,fs);
+  if(Math.min.apply(null,marg)<10)return;
+  cors.forEach(function(cl){var pr=pj,legs=ls.map(function(l,i2){return{n:l[1],k:l[0],g:l[3],p:marg[i2]}});
+   if(cl){if(cl.p<20)return;pr=pr*cl.p/100;legs=legs.concat([cl])}
+   if(pr<0.03||pr>0.97)return;
+   var gs={};legs.forEach(function(l){gs[l.g]=1});
+   out.push({legs:legs,pr:pr,nv:legs.reduce(function(a,l){return a*l.p/100},1),ng:Object.keys(gs).length,cor:!!cl,sig:legs.map(function(l){return l.n}).join("|")})})});
+ return out}
+function pick34(cands,lo,hi,target,minLegs,used,moreLegs){var bp=null,bs=1e9;
+ cands.forEach(function(c){if(c.pr<lo||c.pr>hi||c.legs.length<minLegs||used[c.sig])return;
+  var sc=-c.ng*1000-(moreLegs?c.legs.length*100:0)+Math.abs(c.pr-target)*100;if(sc<bs){bs=sc;bp=c}});
+ if(bp)used[bp.sig]=1;return bp}
+function tierCard34(t,c){var q=1/c.pr;
+ return '<div class="card"><div class="kl" style="font-weight:800;color:var(--lime)">'+t+'</div><div style="font-size:15px;font-weight:700;margin:6px 0;line-height:1.4">'+c.legs.map(function(l){return esc(l.n)+' <span style="color:var(--mut);font-weight:400">'+Math.round(l.p)+'%</span>'}).join(' <span style="color:var(--mut)">+</span> ')+'</div><div class="row"><div><div class="note">Prob. conjunta</div><b>'+(c.pr>=.1?Math.round(c.pr*100):(c.pr*100).toFixed(1).replace(".",","))+'%</b></div><div style="text-align:center"><div class="note">Cuota teórica</div><b>'+q.toFixed(2)+'</b></div><div style="text-align:right"><div class="note">Si fueran independientes</div><b style="color:var(--mut)">'+Math.round(c.nv*100)+'%</b></div></div></div>'}
+
+/* ficha del partido: Conservadora / Equilibrada / Atrevida con mercados mezclados */
+comboV=function(p){var h='<div class="sec">Combinada del partido</div>';
+ var cands=comboCands34(p);
+ if(!cands.length)return h+'<div class="note">No hay datos suficientes (goles esperados, 1X2, más/menos y ambos marcan) para calcular una combinada coherente de este partido.</div>';
+ var used={},corUsed=false;
+ var cons=pick34(cands,0.65,0.80,0.72,2,used)||pick34(cands,0.55,0.65,0.62,2,used)||pick34(cands,0.40,0.85,0.65,2,used);
+ var eq=pick34(cands,0.42,0.65,0.55,3,used)||pick34(cands,0.30,0.55,0.45,3,used)||pick34(cands,0.25,0.70,0.50,3,used);
+ var aw=cands.filter(function(c){return c.legs.some(function(l){return l.k=="W"})});if(!aw.length)aw=cands;
+ var atr=pick34(aw,0.15,0.40,0.30,3,used,true)||pick34(aw,0.08,0.25,0.18,3,used,true)||pick34(aw,0.03,0.15,0.10,3,used,true);
+ [["CONSERVADORA",cons],["EQUILIBRADA",eq],["ATREVIDA",atr]].forEach(function(t){if(t[1]){h+=tierCard34(t[0],t[1]);if(t[1].cor)corUsed=true}else h+='<div class="card"><div class="kl" style="font-weight:800;color:var(--lime)">'+t[0]+'</div><div class="note" style="margin-top:6px">Hoy no sale una combinación defendible en este tramo con los datos del partido.</div></div>'});
+ return h+'<div class="note">Las patas del mismo partido de resultado, goles y "ambos marcan" NO son independientes (si hay muchos goles, "ambos marcan" y "más de" suben a la vez). Por eso su probabilidad conjunta no sale de multiplicar: parte de una única distribución de marcadores (goles esperados del proveedor), ajustada para que coincida con sus probabilidades de 1X2, más de 1,5/2,5/3,5 y ambos marcan, y se suman los marcadores que cumplen todas las patas.'+(corUsed?' La pata de córners sí se multiplica como si fuera independiente de los goles: no hay forma defendible de enlazarlas, es una aproximación.':'')+' La cuota teórica es 1/probabilidad, sin margen: una casa pagará bastante menos, y BSD no da cuotas de combinadas. Tarjetas y mercados de jugador no se combinan todavía: no hay probabilidad defendible para ellos en la fuente (pendiente). Estimación propia, no es una apuesta segura.</div>'};
+
+/* pestaña Combinada: sugerida 65-80% arriba, la de cuota alta debajo */
+var priorComb34=comb;
+comb=function(P){
+ var h='<div class="sec">Combinada sugerida (65-80%)</div><div class="note">Mercados mezclados del mismo partido (resultado, goles, ambos marcan y córners), cada pata con su probabilidad del modelo, para que la combinada entera quede entre el 65% y el 80%.</div>';
+ var bp=null,bs=1e9;
+ P.forEach(function(p){var cs=[];try{cs=comboCands34(p)}catch(e){}
+  cs.forEach(function(c){if(c.pr<0.65||c.pr>0.80)return;var sc=-c.ng*1000+Math.abs(c.pr-0.72)*100;if(sc<bs){bs=sc;bp={p:p,c:c}}})});
+ var cross=null;
+ if(!bp){
+  var C=[];
+  P.forEach(function(p){var L=legs(p).filter(function(l){return l.k!="X"&&l.p>=75});L=L.concat(extraLegs34(p).filter(function(l){return l.p>=75}));var g={};L.forEach(function(l){var k=grp34(l.k);if(!g[k]||l.p>g[k].p)g[k]=l});for(var k in g)C.push({p:p,l:g[k]})});
+  C.sort(function(a,b){return b.l.p-a.l.p});C=C.slice(0,15);
+  var cs2=1e9;
+  for(var i=0;i<C.length;i++)for(var j=i+1;j<C.length;j++){
+   if(C[i].p.event.id==C[j].p.event.id)continue;
+   var pr=C[i].l.p/100*C[j].l.p/100;
+   if(pr>=0.65&&pr<=0.80){var sc=(grp34(C[i].l.k)!=grp34(C[j].l.k)?0:10)+Math.abs(pr-0.72);if(sc<cs2){cs2=sc;cross={a:C[i],b:C[j],pr:pr}}}}
+ }
+ if(!bp&&!cross){
+  h+='<div class="empty">Hoy no sale una combinada entre el 65% y el 80% con datos defendibles. Abajo tienes la de cuota alta.</div>';
+ }else if(bp){
+  var c=bp.c,q=1/c.pr;
+  h+='<div class="card hot33"><div class="lg"><span>'+esc(bp.p.event.league_name)+'</span><span>'+hhmm(bp.p.event.event_date)+'</span></div><div class="teams">'+esc(bp.p.event.home_team)+' <span style="color:var(--mut)">vs</span> '+esc(bp.p.event.away_team)+'</div>';
+  c.legs.forEach(function(l){h+='<div class="leg"><div><b>'+esc(l.n)+'</b></div><div style="text-align:right"><b style="color:#3ddc5a">'+Math.round(l.p)+'%</b></div></div>'});
+  h+='</div><div class="card hot33"><div class="row"><div><div class="note">Cuota justa combinada</div><div class="big">'+q.toFixed(2).replace('.',',')+'</div></div><div style="text-align:right"><div class="note">Probabilidad</div><div class="big" style="color:var(--lime)">'+(c.pr*100).toFixed(1).replace('.',',')+'%</div></div></div>';
+  h+='<div class="note">Es decir, acierta unas '+Math.round(c.pr*10)+' de cada 10 veces. Merece la pena solo si tu casa paga mas de '+q.toFixed(2).replace('.',',')+'. Las patas de resultado, goles y ambos marcan NO se multiplican entre sí: salen de una única distribución de marcadores ajustada a las probabilidades del proveedor, porque dentro de un mismo partido van ligadas.'+(c.cor?' La pata de córners sí se multiplica como si fuera independiente de los goles: no hay forma defendible de enlazarlas, es una aproximación.':'')+' No es segura.</div></div>';
+ }else{
+  var q=1/cross.pr;
+  h+='<div class="card hot33">';[cross.a,cross.b].forEach(function(cc){h+='<div class="leg"><div><b>'+esc(cc.l.n)+'</b><div class="note">'+esc(cc.p.event.home_team)+' - '+esc(cc.p.event.away_team)+' · '+hhmm(cc.p.event.event_date)+'</div></div><div style="text-align:right"><b style="color:#3ddc5a">'+Math.round(cc.l.p)+'%</b><div class="note">justa '+odd(cc.l.p)+'</div></div></div>'});
+  h+='</div><div class="card hot33"><div class="row"><div><div class="note">Cuota justa combinada</div><div class="big">'+q.toFixed(2).replace('.',',')+'</div></div><div style="text-align:right"><div class="note">Probabilidad</div><div class="big" style="color:var(--lime)">'+(cross.pr*100).toFixed(1).replace('.',',')+'%</div></div></div>';
+  h+='<div class="note">Hoy no había combinada de un solo partido entre el 65% y el 80%, así que mezcla dos partidos con mercados distintos, como si fueran independientes. Merece la pena solo si tu casa paga mas de '+q.toFixed(2).replace('.',',')+'. No es segura.</div></div>';
+ }
+ var old=priorComb34(P);
+ old=old.replace('Combinada sugerida</div><div class="note">Hasta 4 selecciones','Combinada de cuota alta</div><div class="note">Hasta 4 selecciones');
+ return h+old};
+
+/* (2d) lista de Partidos (v33): las 3 chips pasan a incluir corners, doble oportunidad y menos de 4,5 */
+listV=function(P){var h='',isToday=S.day==ymd(new Date());
+ if(isToday){h+='<div class="tw33">'+[['0','Todos'],['3','3 h'],['6','6 h'],['12','12 h'],['live','● En vivo']].map(function(x){return '<span class="tg'+(S.hw33==x[0]?' on':'')+(x[0]=='live'?' lv33':'')+'" data-hw33="'+x[0]+'">'+x[1]+'</span>'}).join('')+'</div>';
+  if(S.hw33=='live')return h+live33V();
+  if(S.hw33!='0'){var lim=Date.now()+S.hw33*3600e3;P=P.filter(function(p){return new Date(p.event.event_date).getTime()<=lim});h+='<div class="note" style="margin:0 0 2px">'+P.length+' partidos en las próximas '+S.hw33+' horas</div>'}
+ }
+ if(S.lf)P=P.filter(function(p){return p.event.league_name==S.lf});
+ h+=(S.lf?'<div class="mch"><span class="mc on" data-lc="1">'+esc(S.lf)+' ✕</span></div>':'')+'<div class="sec">Partidos ('+P.length+')</div>';
+ if(!P.length)return h+'<div class="empty">'+(S.loading?"Cargando…":(S.err?"No se pudo cargar. Toca el indicador de arriba a la derecha para reintentar.":"No hay partidos en este filtro."))+'</div>';
+ var last="";P.forEach(function(p){var e=p.event,r=p.markets.match_result,mx=Math.max(r.prob_home,r.prob_draw,r.prob_away);
+  if(e.league_name!=last){last=e.league_name;h+='<div class="lgh">'+esc(last)+'</div>'}
+  function bx(l,v){return '<span class="px'+(v==mx?" fv":"")+'"><small>'+l+'</small>'+Math.round(v)+'%</span>'}
+  h+='<div class="mrr33"><div class="mr" data-o="'+e.id+'"><div class="tm0">'+hhmm(e.event_date)+'</div><div class="nm"><div style="display:flex;align-items:center;gap:6px"><span style="position:relative;width:18px;height:18px;flex:0 0 18px">'+crl(e.home_team_id,18)+'</span>'+esc(e.home_team)+'</div><div style="display:flex;align-items:center;gap:6px;margin-top:3px"><span style="position:relative;width:18px;height:18px;flex:0 0 18px">'+crl(e.away_team_id,18)+'</span>'+esc(e.away_team)+'</div></div><div class="pxs">'+bx("1",r.prob_home)+bx("X",r.prob_draw)+bx("2",r.prob_away)+'</div></div>';
+  var lg0=(legs(p)||[]).filter(function(x){return ['1','X','2'].indexOf(x.k)<0}).concat(extraLegs34(p)).sort(function(a,b){return b.p-a.p});var g34={},lg=[];lg0.forEach(function(x){var k=grp34(x.k);if(!g34[k]){g34[k]=1;lg.push(x)}});lg=lg.slice(0,3);
+  if(lg.length)h+='<div class="lch33">'+lg.map(function(x){var c=x.p>=70?'g':(x.p>=55?'o':'r');return '<span class="chip33 '+c+'">'+esc(x.n)+' <b>'+Math.round(x.p)+'%</b></span>'}).join('')+'</div>';
+  h+='</div>'});
+ return h}
+render();
+})();
+</script>
+
 </body></html>
