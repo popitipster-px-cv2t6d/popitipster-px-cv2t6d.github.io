@@ -1362,4 +1362,91 @@ body{background:var(--bg) linear-gradient(180deg,#16234e 0,#0a1128 320px) fixed}
 .hot33{border:1px solid rgba(43,255,136,.55);box-shadow:0 0 12px rgba(43,255,136,.14),0 3px 14px rgba(0,0,0,.35)}
 </style>
 
+<script>
+/* Arreglo de los "..." y "n/d" (aditivo). La fuente gratuita responde HTTP 429 (demasiadas peticiones) cuando una ficha lanza decenas de consultas a la vez. Ahora: las consultas a esa fuente van en cola de 3 en 3, una misma consulta no se repite mientras está en curso, y si llega un 429 se pausa TODA la cola (espera creciente 3, 6, 10 y 15 s) antes de reintentar, hasta 4 veces. Agotados los intentos no se sigue insistiendo: la ficha muestra "sin datos" y un botón para reintentar a mano. No cambia datos ni modelos. */
+(function(){
+var g0=get0,act=0,q=[],MAXC=3,pauseUntil=0,tim=null,wait=[3000,6000,10000,15000],inflight={};
+function pump(){if(Date.now()<pauseUntil){if(!tim)tim=setTimeout(function(){tim=null;pump()},pauseUntil-Date.now()+50);return}
+ while(act<MAXC&&q.length){run(q.shift())}}
+function finish(j,ok,o){act--;delete inflight[j.u];j.fs.forEach(function(f){try{f(ok,o)}catch(e){}});pump()}
+function run(j){act++;(function go(){g0(j.u,function(ok,o){var s=String(o);
+ if(!ok&&j.n<4&&(/HTTP (429|5\d\d)/.test(s))){var w=wait[j.n++];pauseUntil=Math.max(pauseUntil,Date.now()+w);setTimeout(go,w);return}
+ finish(j,ok,o)},j.ms)})()}
+get0=function(u,f,ms){if(typeof API!=="undefined"&&u.indexOf(API)==0){if(inflight[u]){inflight[u].fs.push(f);return}var j={u:u,fs:[f],ms:ms,n:0};inflight[u]=j;q.push(j);pump();return}return g0(u,f,ms)}
+/* ficha de Partidos: si las estadísticas no llegaron tras los reintentos, decirlo claro en vez de dejar "..." */
+var pd=detailV;detailV=function(){var h=pd();try{if(!S.sel||S.selK)return h;var D=S.dd&&S.dd[S.sel];if(D&&D.c===null){h=h.replace(/<div class="kv">…<\/div>/g,'<div class="kv" style="font-size:15px">sin datos</div>');var k='<div class="sec">Probabilidades clave</div>',i=h.indexOf(k);if(i>=0)h=h.slice(0,i)+'<div class="f31h" style="border-color:#f0a12a;background:rgba(240,161,42,.08)"><b style="color:#f0a12a">Estadísticas no disponibles ahora</b><div class="note" style="margin:3px 0 0">La fuente gratuita ha dicho que hay demasiadas consultas y no ha respondido tras varios intentos. Tarjetas y tiros salen como "sin datos", no como cifra.</div><div class="btn" data-exretry="1" style="margin-top:8px">Reintentar estadísticas</div></div>'+h.slice(i)}}catch(e){}return h};
+document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest("[data-exretry]");if(!t||!S.sel)return;var id=S.sel,p=S.preds.filter(function(x){return x.event.id==id})[0];if(!p)return;S.dd[id].c=undefined;render();computeStats(p,function(c){S.dd[id]=S.dd[id]||{};S.dd[id].c=c;if(S.sel==id)render()})});
+})();
+</script>
+<script>
+/* América + ESPN (aditivo): ligas de América que la fuente BSD no cubre (Liga MX, Uruguay, Bolivia, Argentina Nacional B...). Datos de ESPN: calendario, forma, tabla y cuotas de mercado cuando existen; si no hay cuotas, estimación propia con goles de la tabla (marcada como estimación). No toca nada anterior. */
+(function(){
+var SL=[["mex.1","Liga MX"],["uru.1","Uruguay Primera División"],["bol.1","Bolivia Primera División"],["arg.2","Argentina Primera Nacional (B)"],["jam.1","Jamaica Premier League"],["ven.1","Venezuela Primera División"],["chi.2","Chile Primera B"],["concacaf.champions","CONCACAF Champions"],["conmebol.libertadores","Copa Libertadores"],["conmebol.sudamericana","Copa Sudamericana"]];
+var EX={sc:{},st:{},open:{},by:{},dt:'gen'};window.__EX=EX;
+function dstr(k,off){var p=k.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]+off);return d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)}
+function loadEx(day){var key=day;if(EX.sc[key])return;EX.sc[key]={n:0,ev:[]};
+ SL.forEach(function(L){
+  [-1,0,1].forEach(function(o){EX.sc[key].n++;get("https://site.api.espn.com/apis/site/v2/sports/soccer/"+L[0]+"/scoreboard?dates="+dstr(day,o),function(ok,t){try{if(ok)JSON.parse(t).events.forEach(function(e){e.__lg=L[1];e.__sl=L[0];EX.sc[key].ev.push(e);EX.by[e.id]=e})}catch(x){}EX.sc[key].n--;if(!EX.sc[key].n&&S.tab=="amer"&&!S.sel)render()})});
+  if(!EX.st[L[0]]){EX.st[L[0]]={};get("https://site.api.espn.com/apis/v2/sports/soccer/"+L[0]+"/standings",function(ok,t){try{if(ok){var m={},tg=0,tp=0;JSON.parse(t).children.forEach(function(c,ci){((c.standings||{}).entries||[]).forEach(function(en){var s={};en.stats.forEach(function(x){s[x.name]=x.value});if(!m[en.team.id]&&s.gamesPlayed>0){m[en.team.id]=s;if(ci==0){tg+=s.pointsFor;tp+=s.gamesPlayed}}})});m.__lg=tp?tg/tp:1.3;EX.st[L[0]]=m;if(S.tab=="amer"&&!S.sel)render()}}catch(x){}})}
+ })}
+function ml(v){v=parseFloat(v);if(!v)return null;return v>0?100/(v+100):-v/(-v+100)}
+function pois(l,k){var p=Math.exp(-l);for(var i=1;i<=k;i++)p*=l/i;return p}
+function estim(e,c,h,a){var m=EX.st[e.__sl]||{},H=m[h.team.id],A=m[a.team.id];if(!H||!A)return null;var lg=m.__lg||1.3;
+ var lh=Math.max(.2,(H.pointsFor/H.gamesPlayed)*(A.pointsAgainst/A.gamesPlayed)/lg*1.08),la=Math.max(.2,(A.pointsFor/A.gamesPlayed)*(H.pointsAgainst/H.gamesPlayed)/lg/1.08);
+ var ph=0,pd=0,pa=0,o25=0,o15=0,bt=0,bs=[0,0,0];for(var i=0;i<=9;i++)for(var j=0;j<=9;j++){var p=pois(lh,i)*pois(la,j);if(i>j)ph+=p;else if(i==j)pd+=p;else pa+=p;if(i+j>2)o25+=p;if(i+j>1)o15+=p;if(i>0&&j>0)bt+=p;if(p>bs[0])bs=[p,i,j]}
+ var s=ph+pd+pa;return {h:ph/s*100,d:pd/s*100,a:pa/s*100,o:o25/s*100,o15:o15/s*100,bt:bt/s*100,sc:bs[1]+'-'+bs[2],lh:lh,la:la,est:1}}
+function mo(o,k){var x=((o.moneyline||{})[k]||{}),v=(x.close||x.open||{}).odds;if(v==null&&k=="draw"&&o.drawOdds)v=o.drawOdds.moneyLine;if(v==null&&o[k+"TeamOdds"])v=o[k+"TeamOdds"].moneyLine;return v==null?null:String(v).replace("EVEN","+100")}
+function probs(e,c,h,a){var o=(c.odds||[])[0];if(o){var mh=mo(o,"home"),md=mo(o,"draw"),ma=mo(o,"away"),x=ml(mh),y=ml(md),z=ml(ma);if(x&&y&&z){var s=x+y+z;var r={h:x/s*100,d:y/s*100,a:z/s*100,est:0,src:(o.provider&&o.provider.name)||"mercado"};var E=estim(e,c,h,a);if(E&&!o.overUnder){r.o=E.o}return r}}return estim(e,c,h,a)}
+function fm(f){return String(f||"").split("").map(function(x){var c=x=="W"?"#7bd36b":(x=="L"?"#ff7a6e":"#adb9b0");return '<b style="color:'+c+';font-size:11px;margin-right:2px">'+(x=="W"?"G":(x=="L"?"P":"E"))+'</b>'}).join("")}
+function cellT2(l,fo,pf,pm){return '<div style="text-align:center;flex:1"><div class="note" style="margin:0">'+l+'</div><b style="font-size:20px;color:var(--lime)">'+Number(fo).toFixed(2).replace('.',',')+'</b><div class="note" style="margin:2px 0 0">'+Math.round(pf*100)+'% mercado</div></div>'}
+function sheetEx(e){var c=e.competitions[0],cp=c.competitors,hh=cp.filter(function(x){return x.homeAway=="home"})[0],aa=cp.filter(function(x){return x.homeAway=="away"})[0],M=EX.st[e.__sl]||{},st=e.status.type,live=st.state!="pre",P=live?null:probs(e,c,hh,aa),E=estim(e,c,hh,aa),o=(c.odds||[])[0],hn=esc(hh.team.displayName),an=esc(aa.team.displayName),d=new Date(e.date);
+ function fmx(f){return String(f||"").split("").map(function(x){var k=x=="W"?"G":(x=="L"?"P":"E");return '<span class="fm f'+k+'" style="text-align:center">'+(x=="W"?"V":(x=="L"?"D":"E"))+'</span>'}).join("")}
+ function sh(x){return '<div class="sh" style="position:relative;overflow:hidden"><img src="'+esc(x.team.logo||'')+'" width="34" height="34" style="object-fit:contain" onerror="this.style.display=\'none\'"></div>'}
+ function cx(l,v,pc,km,col){return '<div class="kc"><div class="kl">'+l+'</div><div class="kv">'+v+'</div><div class="kb"><i style="width:'+Math.max(2,Math.min(100,pc))+'%;background:'+(col||"var(--lime)")+'"></i></div><div class="km">'+km+'</div></div>'}
+ function f2c(v){return v.toFixed(2).replace(".",",")}
+ function pts(f){f=String(f||"");if(!f)return null;var s=0;f.split("").forEach(function(x){s+=x=="W"?3:x=="D"?1:0});return {s:s,n:f.length}}
+ var h='<div class="back" data-exb="1">‹ Volver</div><div class="card"><div class="lg"><span>'+esc(e.__lg)+'</span><span>'+d.getDate()+"/"+(d.getMonth()+1)+" · "+hhmm(e.date)+'</span></div>';
+ h+='<div class="hd"><div class="tm">'+sh(hh)+'<b>'+hn+'</b><small>Local</small><div>'+fmx(hh.form)+'</div></div><div class="vs">VS<br><small>'+hhmm(e.date)+'</small></div><div class="tm">'+sh(aa)+'<b>'+an+'</b><small>Visitante</small><div>'+fmx(aa.form)+'</div></div></div></div>';
+ h+='<div class="tabs2">';[["gen","General"],["jug","Jugadores"],["gol","Goles"],["tir","Tiros"],["cor","Córners"],["tar","Tarjetas"]].forEach(function(t){h+='<span class="'+(EX.dt==t[0]?"on":"")+'" data-exdt="'+t[0]+'">'+t[1]+'</span>'});h+='</div>';
+ if(EX.dt!="gen")return h+'<div class="card"><div class="note" style="margin:0">ESPN no da este dato para esta liga (jugadores, goles por tramos, tiros, córners y tarjetas), y no lo invento. Está en la pestaña General lo que sí hay.</div></div>';
+ if(live){return h+'<div class="card"><div class="note" style="margin:0">Partido en juego o terminado ('+esc(st.description)+'). Marcador: '+esc(hh.score)+' - '+esc(aa.score)+'.</div></div>'}
+ var H=M[hh.team.id],A=M[aa.team.id],hasO=P&&!P.est,av=[!!(hh.form&&aa.form),!!(H&&A),hasO],na=av.filter(Boolean).length,have=[],miss=[];(av[0]?have:miss).push('forma');(av[1]?have:miss).push('tabla de la liga');(av[2]?have:miss).push('cuotas de mercado');miss.push('tarjetas','tiros','córners','histórico de partidos');
+ h+='<div class="f31"><div class="f31q"><div class="f31qt"><span>Datos disponibles para este partido</span><b>Limitada · '+na+' de 5</b></div><div class="f31qb"><i style="width:'+Math.round(na/5*100)+'%"></i></div><div class="note" style="margin:4px 0 0">Aquí hay '+(have.length?have.join(', '):'muy pocos datos')+' (ESPN). Faltan '+miss.join(', ')+': la estimación es menos fiable que en las ligas con ficha completa.</div></div>';
+ var mx=Math.max(P.h,P.d,P.a),ks=[['Victoria local',P.h,hh.team.displayName],['Empate',P.d,'Ninguno gana'],['Victoria visitante',P.a,aa.team.displayName]];
+ h+='<div class="f31g">';ks.forEach(function(k){h+='<div class="f31c'+(k[1]==mx?' top':'')+'"><div class="f31l">'+k[0]+'</div><div class="f31p">'+k[1].toFixed(1).replace('.',',')+'%</div><div class="f31n">'+esc(k[2])+'</div><div class="f31b"><i style="width:'+Math.round(k[1])+'%"></i></div></div>'});h+='</div>';
+ var fh=P.h>=P.a,fv=fh?[hh,P.h,E&&E.lh,E&&E.la,aa]:[aa,P.a,E&&E.la,E&&E.lh,hh],kind=fv[1]>=60?'Favorito claro':fv[1]>=45?'Ligero favorito':'Partido abierto';
+ var why=[];if(E&&Math.abs(E.lh-E.la)>=0.15)why.push('Goles esperados (estimación con la tabla): '+esc(fv[0].team.displayName)+' '+f2c(fv[2])+' frente a '+f2c(fv[3])+' ('+(fv[2]>fv[3]?'+':'')+f2c(fv[2]-fv[3])+').');
+ var pa_=pts(fv[0].form),pb_=pts(fv[4].form);if(pa_&&pb_)why.push('Forma reciente: '+pa_.s+' puntos en los últimos '+pa_.n+' frente a '+pb_.s+' del rival en '+pb_.n+'.');
+ if(P.d>=30)why.push('El empate pesa un '+Math.round(P.d)+'%: no es un resultado que se pueda descartar.');
+ if(E)why.push('Total de goles esperados en el partido: '+f2c(E.lh+E.la)+'.');
+ why.push(hasO?'Las probabilidades salen de las cuotas de '+esc(P.src)+' sin el margen de la casa.':'No hay cuotas de mercado para este partido: el 1X2 es una estimación propia con los goles de la tabla.');
+ h+='<div class="f31h"><b>'+kind+'</b><div class="note" style="margin:3px 0 0">'+(kind=='Partido abierto'?'Ninguna opción pasa del 45%.':esc(fv[0].team.displayName)+' sale con un '+Math.round(fv[1])+'%.')+' Una probabilidad no es una certeza.</div></div>';
+ h+='<div class="f31w"><div class="f31wt">Por qué el modelo ve así el partido</div>';why.forEach(function(w){h+='<div class="f31wi"><i></i><span>'+w+'</span></div>'});h+='</div></div>';
+ if(hasO)h+='<div class="card"><b style="font-size:13px">⚖️ Cuota justa (sin margen de la casa)</b><div style="display:flex;gap:6px;margin-top:6px">'+cellT2("1 "+hn,100/P.h,P.h/100,null)+cellT2("X",100/P.d,P.d/100,null)+cellT2("2 "+an,100/P.a,P.a/100,null)+'</div><div class="note">Cuotas de '+esc(P.src)+' (americanas: '+esc(mo(o,"home"))+' / '+esc(mo(o,"draw"))+' / '+esc(mo(o,"away"))+') con el margen quitado'+(o.overUnder?'. Línea de goles del mercado: '+String(o.overUnder).replace(".",","):'')+'.</div></div>';
+ if(E){var lg2=M.__lg?M.__lg*2:null,mm=lg2!=null?"Media liga: <b>"+f2c(lg2)+"</b>":"Media liga: n/d";
+  h+='<div class="sec">Probabilidades clave</div><div class="kg">'+cx("Más de 2,5 goles",Math.round(E.o)+"%",E.o,"Estimación propia")+cx("Más de 1,5 goles",Math.round(E.o15)+"%",E.o15,"Estimación propia")+cx("Ambos marcan",Math.round(E.bt)+"%",E.bt,"Estimación propia","#ffb03a")+cx("Goles esperados",f2c(E.lh+E.la),(E.lh+E.la)/6*100,mm)+'</div><div class="note">Marcador más probable: <b>'+E.sc+'</b>. Probabilidades de goles: estimación propia con goles a favor y en contra de la tabla de ESPN. No hay datos de tarjetas, córners ni tiros.</div>'}
+ h+='<div class="sec">Forma y tabla</div><div class="note">Datos de ESPN. V = victoria, E = empate, D = derrota (últimos 5).</div>';
+ [[hh,H],[aa,A]].forEach(function(z){var x=z[0],s=z[1];h+='<div class="card"><div class="lg"><span>'+esc(x.team.displayName)+'</span><span>'+(s?s.rank+'º':'sin tabla')+'</span></div><div>'+fmx(x.form)+'</div>'+(s?'<div class="note" style="margin:6px 0 0">'+s.wins+'V · '+s.ties+'E · '+s.losses+'D en '+s.gamesPlayed+' partidos · goles '+s.pointsFor+'-'+s.pointsAgainst+'</div>':'')+'</div>'});
+ return h}
+var prior=render;
+render=function(){if(S.tab!="amer")S.exSel=null;
+ if(S.tab=="amer"&&S.exSel&&EX.by[S.exSel]&&!S.sel){document.getElementById("days").style.display="none";[].forEach.call(document.querySelectorAll("#nav div"),function(x){x.className=x.dataset.t==S.tab?"on":""});document.getElementById("main").innerHTML=sheetEx(EX.by[S.exSel]);return}
+ prior();if(S.tab!="amer"||S.sel)return;
+ loadEx(S.day);var R=EX.sc[S.day],ev=[],seen={};R.ev.forEach(function(e){if(seen[e.id]||dayOf(e.date)!=S.day)return;seen[e.id]=1;ev.push(e)});
+ ev.sort(function(a,b){return a.__lg==b.__lg?(a.date<b.date?-1:1):(SL.map(function(x){return x[1]}).indexOf(a.__lg)-SL.map(function(x){return x[1]}).indexOf(b.__lg))});
+ var h='<div class="sec">Más ligas de América ('+ev.length+')</div><div class="note">Fuente ESPN (la fuente de siempre no cubre estas ligas): calendario, forma y tabla. 1X2 con cuotas de mercado cuando las hay; si no, estimación propia con los goles de la tabla, marcada como estimación. Sin estadísticas por jugador.</div>';
+ if(R.n>0&&!ev.length)h+='<div class="empty">Cargando…</div>';else if(!ev.length)h+='<div class="empty">No hay partidos de estas ligas este día.</div>';
+ var last='';
+ ev.forEach(function(e){var c=e.competitions[0],cp=c.competitors,hh=cp.filter(function(x){return x.homeAway=="home"})[0],aa=cp.filter(function(x){return x.homeAway=="away"})[0];if(!hh||!aa)return;
+  if(e.__lg!=last){last=e.__lg;h+='<div class="lgh">'+esc(last)+(((e.season||{}).slug||"").indexOf("final")>=0||((c.notes||[])[0]||{}).text?' · '+esc(((c.notes||[])[0]||{}).text||''):'')+'</div>'}
+  var st=e.status.type,live=st.state!="pre",P=!live?probs(e,c,hh,aa):null,M=EX.st[e.__sl]||{},mx=P?Math.max(P.h,P.d,P.a):0;
+  function bx(l,v){return '<span class="px'+(v==mx?' fv':'')+'"><small>'+l+'</small>'+Math.round(v)+'%</span>'}
+  function tm(x){return '<div style="display:flex;align-items:center;gap:6px;margin-top:3px"><img src="'+esc((x.team.logo||''))+'" width="18" height="18" onerror="this.style.display=\'none\'">'+esc(x.team.displayName)+(live?' <b>'+esc(x.score)+'</b>':'')+'</div>'}
+  h+='<div class="mrr33"><div class="mr" data-ex="'+e.id+'"><div class="tm0">'+hhmm(e.date)+'</div><div class="nm">'+tm(hh)+tm(aa)+'</div>'+(P?'<div class="pxs">'+bx('1',P.h)+bx('X',P.d)+bx('2',P.a)+'</div>':'<div class="pxs"><span class="px"><small>'+esc(st.shortDetail||st.description)+'</small></span></div>')+'</div>';
+  if(P)h+='<div class="lch33"><span class="chip33 '+(P.est?'o':'g')+'">'+(P.est?'Estimación propia (sin cuotas)':'Cuotas '+esc(P.src)+' sin margen')+'</span>'+(P.o!=null?'<span class="chip33 o">Más de 2,5 goles (estim.) <b>'+Math.round(P.o)+'%</b></span>':'')+'</div>';
+  h+='</div>'});
+ document.getElementById('main').insertAdjacentHTML('beforeend',h)};
+document.addEventListener("click",function(ev){var d=ev.target.closest&&ev.target.closest("[data-exdt]");if(d){EX.dt=d.getAttribute("data-exdt");render();return}var b=ev.target.closest&&ev.target.closest("[data-exb]");if(b){S.exSel=null;EX.dt="gen";render();window.scrollTo(0,EX.sy||0);return}var t=ev.target.closest&&ev.target.closest("[data-ex]");if(!t)return;EX.sy=window.scrollY;S.exSel=t.getAttribute("data-ex");EX.dt="gen";render();window.scrollTo(0,0)});
+render()})();
+</script>
 </body></html>
