@@ -1269,4 +1269,79 @@ render();
 })();
 </script>
 
+<script>
+/* pestaña América (aditivo): todas las ligas de América con partidos esta semana, agrupadas por día y liga, aunque no estén activadas en Mis ligas. Misma ficha que el resto de partidos (data-o -> openMatch). No toca nada anterior. */
+(function(){
+var AME_R=/libertadores|sudamericana|brasileir|brasil|argentin|colombia|categor[ií]a primera|chile|per[uú]|ecuador|ligapro|uruguay|paraguay|venezuela|bolivia|mexic|liga mx|\bmls\b|\bnwsl\b|concacaf|costa rica|honduras|panam[aá]|jamaica|canad[aá]|usl|liga de primera|\bliga 1\b/i;
+function isAme(n){return !!n&&AME_R.test(n)}
+try{var nav0=document.getElementById('nav');if(nav0&&!nav0.querySelector('[data-t="amer"]')){var nd=document.createElement('div');nd.dataset.t='amer';nd.textContent='América';var par=nav0.querySelector('[data-t="par"]');if(par&&par.nextSibling)nav0.insertBefore(nd,par.nextSibling);else nav0.appendChild(nd)}}catch(e){}
+var priorAmer=render;
+render=function(){
+ if(S.tab!='amer'||S.sel)return priorAmer();
+ document.getElementById('days').style.display='none';
+ [].forEach.call(document.querySelectorAll('#nav div'),function(x){x.className=x.dataset.t==S.tab?'on':''});
+ var nav=document.getElementById('nav'),act=nav&&nav.querySelector('[data-t=amer]');if(act)act.scrollIntoView({block:'nearest',inline:'nearest'});
+ var P=S.preds.filter(function(p){return isAme(p.event.league_name)});
+ P.sort(function(a,b){var da=dayOf(a.event.event_date),db=dayOf(b.event.event_date);if(da!=db)return da<db?-1:1;var c=lcmp(a.event.league_name,b.event.league_name);return c?c:(a.event.event_date<b.event.event_date?-1:1)});
+ var h='<div class="sec">América ('+P.length+')</div><div class="note">Todas las ligas de América con partidos esta semana, aunque no estén activadas en Mis ligas. La ficha de cada partido es la de siempre.</div>';
+ if(!P.length){document.getElementById('main').innerHTML=h+'<div class="empty">'+(S.loading?'Cargando…':(S.err?'No se pudo cargar. Toca el indicador de arriba a la derecha para reintentar.':'No hay partidos de ligas de América esta semana.'))+'</div>';return}
+ var lastD='',lastL='';
+ P.forEach(function(p){var e=p.event,r=p.markets.match_result;if(!r)return;var mx=Math.max(r.prob_home,r.prob_draw,r.prob_away),dk=dayOf(e.event_date),dt=new Date(e.event_date);
+  if(dk!=lastD){lastD=dk;lastL='';h+='<div class="lgh" style="font-size:14px">'+DN[dt.getDay()]+' '+dt.getDate()+'/'+(dt.getMonth()+1)+'</div>'}
+  if(e.league_name!=lastL){lastL=e.league_name;h+='<div class="lgh">'+esc(lastL)+'</div>'}
+  function bx(l,v){return '<span class="px'+(v==mx?' fv':'')+'"><small>'+l+'</small>'+Math.round(v)+'%</span>'}
+  h+='<div class="mr" data-o="'+e.id+'"><div class="tm0">'+hhmm(e.event_date)+'</div><div class="nm"><div style="display:flex;align-items:center;gap:6px"><span style="position:relative;width:18px;height:18px;flex:0 0 18px">'+crl(e.home_team_id,18)+'</span>'+esc(e.home_team)+'</div><div style="display:flex;align-items:center;gap:6px;margin-top:3px"><span style="position:relative;width:18px;height:18px;flex:0 0 18px">'+crl(e.away_team_id,18)+'</span>'+esc(e.away_team)+'</div></div><div class="pxs">'+bx('1',r.prob_home)+bx('X',r.prob_draw)+bx('2',r.prob_away)+'</div></div>'});
+ document.getElementById('main').innerHTML=h;
+};
+render()})();
+</script>
+<script>
+/* NBA: Combinada sugerida (65-80%) arriba de la pestaña NBA, como la de fútbol. 2 patas de partidos distintos (ganador con cuota de mercado cuando la hay; hándicap y puntos con la estimación propia, líneas alternativas). Aditivo: la ficha y la lista quedan igual. */
+(function(){
+function nbaLegs34(e){
+ var I=nbaInfo(e);if(I.st.state!="pre"||I.ph==null)return [];
+ var hf=I.ph>=I.pa,F=hf?I.hm.team.displayName:I.aw.team.displayName,U=hf?I.aw.team.displayName:I.hm.team.displayName,pw=hf?I.ph:I.pa;
+ var mm=13*invn(Math.min(.99,Math.max(.01,pw))),mu=I.ln||I.sum,L=I.ln||(I.sum?Math.floor(I.sum)+.5:null),sd=24,L2=[];
+ function pOv(l){return 1-ncdf((l-mu)/sd)}
+ var fl=function(v){return String(v).replace(".",",")};
+ if(pw>=0.72&&pw<=0.95)L2.push({n:"Gana "+F,p:pw*100});
+ [12.5,16.5,20.5].forEach(function(k){var p=ncdf((k-mm)/13);if(p>=0.72&&p<=0.95)L2.push({n:U+" +"+fl(k)+" puntos",p:p*100})});
+ if(L){var ov=pOv(L)>=.5;[16,20,24].forEach(function(k){var t=ov?["Más de "+fl(L-k)+" puntos",pOv(L-k)]:["Menos de "+fl(L+k)+" puntos",1-pOv(L+k)];if(t[1]>=0.72&&t[1]<=0.95)L2.push({n:t[0],p:t[1]*100})})}
+ L2.forEach(function(l){l.e=e});
+ return L2}
+function nbaSug34(){
+ var g=S.nba[S.day];if(!g||!g.length)return "";
+ var C=[];g.forEach(function(e){nbaLegs34(e).forEach(function(l){C.push(l)})});
+ if(!C.length)return "";
+ C.sort(function(a,b){return b.p-a.p});
+ var bp=null,bs=1e9;
+ for(var i=0;i<C.length;i++)for(var j=i+1;j<C.length;j++){if(C[i].e.id==C[j].e.id)continue;var pr=C[i].p/100*C[j].p/100;if(pr>=0.65&&pr<=0.80){var sc=Math.abs(pr-0.72)*100-(C[i].p+C[j].p)/100;if(sc<bs){bs=sc;bp=[C[i],C[j]]}}}
+ var h='<div class="sec">Combinada sugerida (65-80%)</div>';
+ if(!bp)return h+'<div class="note">Hoy no sale una combinada entre el 65% y el 80% con datos defendibles.</div>';
+ var pr=1;bp.forEach(function(c){pr*=c.p/100});var q=1/pr;
+ h+='<div class="card hot33">';bp.forEach(function(c){h+='<div class="leg"><div><b>'+esc(c.n)+'</b><div class="note">'+esc(c.e.shortName)+' · '+hhmm(c.e.date)+'</div></div><div style="text-align:right"><b>'+Math.round(c.p)+'%</b><div class="note">justa '+(100/c.p).toFixed(2).replace(".",",")+'</div></div></div>'});
+ h+='</div><div class="card hot33"><div class="row"><div><div class="note">Cuota teórica combinada</div><div class="big">'+q.toFixed(2).replace(".",",")+'</div></div><div style="text-align:right"><div class="note">Probabilidad</div><div class="big">'+(pr*100).toFixed(1).replace(".",",")+'%</div></div></div>';
+ h+='<div class="note">Es decir, 1 de cada '+Math.round(q)+'. Merece la pena solo si tu casa paga más de '+q.toFixed(2).replace(".",",")+'. El ganador sale de la cuota del mercado sin margen cuando la hay; hándicap y puntos son líneas alternativas con la estimación propia (la misma de la ficha: desviación 13 al margen y 24 al total, calibrada la temporada pasada). Son partidos distintos, así que la conjunta es el producto. No es segura.</div></div>';
+ return h}
+var priorNbaV34=nbaV;
+nbaV=function(){
+ var h=priorNbaV34();
+ if(S.bk=="el")return h;
+ var b=nbaSug34();if(!b)return h;
+ var mark='estimación propia con el récord de cada equipo.</div>';
+ var i=h.indexOf(mark);
+ if(i<0)return h+b;
+ return h.slice(0,i+mark.length)+b+h.slice(i+mark.length);
+};
+render()})();
+</script>
+
+<style>
+/* PALETA A: medianoche azul + verde eléctrico */
+:root{--bg:#0a1128;--card:#131d3d;--card2:#1d2a52;--lime:#2bff88;--tx:#eef4ff;--mut:#92a6d0;--red:#ff5d73}
+body{background:var(--bg) linear-gradient(180deg,#16234e 0,#0a1128 320px) fixed}
+.b1{background:#2bff88}.bx{background:#46608f}.b2{background:#ff9f1c}
+.hot33{border:1px solid rgba(43,255,136,.55);box-shadow:0 0 12px rgba(43,255,136,.14),0 3px 14px rgba(0,0,0,.35)}
+</style>
+
 </body></html>
