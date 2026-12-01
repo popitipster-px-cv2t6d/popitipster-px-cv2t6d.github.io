@@ -1466,4 +1466,170 @@ render()})();
 var _pv=playersV;playersV=function(e){try{loadPl(e.home_team_id);loadPl(e.away_team_id)}catch(x){}return _pv(e)};
 })();
 </script>
+<script>
+/* Pestaña Copa del Rey (aditivo): todos los partidos de la Copa con ESPN como fuente alternativa,
+   porque la fuente principal (BSD) no tiene estadísticas de estos partidos.
+   Medido por ESPN: calendario, marcadores en directo, forma (últimos 5, todas las competiciones)
+   y estadísticas reales de los partidos ya jugados (tiros, tiros a puerta, córners, tarjetas, faltas, posesión...).
+   "Esperados" = media de los partidos de Copa del Rey 2026-27 ya jugados por cada equipo (con su n).
+   El 1X2 pre-partido es estimación propia (Poisson con los goles de la forma reciente), marcada como estimación.
+   ESPN no publica goles esperados (xG): ese dato no aparece. No toca nada anterior. */
+(function(){
+try{var nav0=document.getElementById('nav');if(nav0&&!nav0.querySelector('[data-t="copa"]')){var nd=document.createElement('div');nd.dataset.t='copa';nd.textContent='Copa';var am=nav0.querySelector('[data-t="amer"]');if(am&&am.nextSibling)nav0.insertBefore(nd,am.nextSibling);else nav0.appendChild(nd)}}catch(e){}
+var EB="https://site.api.espn.com/apis/site/v2/sports/soccer/esp.copa_del_rey";
+var CO={sc:null,by:{},sum:{},sched:{},sel:null,sy:0,t1:0};window.__CO=CO;
+var RND={"first-round":"1ª eliminatoria","second-round":"2ª eliminatoria","third-round":"3ª eliminatoria","round-of-16":"Octavos de final","quarter-finals":"Cuartos de final","semi-finals":"Semifinales","final":"Final"};
+function rlab(e){var s=((e||{}).season||{}).slug||"";return RND[s]||"Copa del Rey"}
+function d2s(d){return d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)}
+function loadCopa(){if(CO.sc)return;CO.sc={n:0,ev:[]};var t=new Date();
+ for(var o=-3;o<=7;o++){(function(d){CO.sc.n++;get(EB+"/scoreboard?dates="+d2s(d),function(ok,txt){try{if(ok)(JSON.parse(txt).events||[]).forEach(function(e){if(!CO.by[e.id]){CO.by[e.id]=e;CO.sc.ev.push(e)}})}catch(x){}CO.sc.n--;if(!CO.sc.n&&S.tab=="copa")render()})})(new Date(t.getFullYear(),t.getMonth(),t.getDate()+o))}}
+function loadSum(id){if(CO.sum[id])return;CO.sum[id]={loading:1};get(EB+"/summary?event="+id,function(ok,txt){try{CO.sum[id]=ok?JSON.parse(txt):{err:1}}catch(x){CO.sum[id]={err:1}}if(S.tab=="copa")render()})}
+function loadSched(tid){tid=String(tid);if(CO.sched[tid])return;CO.sched[tid]={loading:1};get(EB+"/teams/"+tid+"/schedule",function(ok,txt){var L=[];try{if(ok)(JSON.parse(txt).events||[]).forEach(function(e){if(new Date(e.date)<=new Date())L.push(e)})}catch(x){}CO.sched[tid]={L:L};L.forEach(function(e){loadSum(e.id)});if(S.tab=="copa")render()})}
+function comp(e,ha){return (e.competitions[0].competitors||[]).filter(function(x){return x.homeAway==ha})[0]}
+function abbr(x){return esc(((x.team||{}).abbreviation||(x.team||{}).displayName||"?").slice(0,3).toUpperCase())}
+function logo(x,sz){var u=(x.team||{}).logo||"";if(!u)return '<span style="display:inline-flex;align-items:center;justify-content:center;width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:#2a352e;color:var(--lime);font-size:'+Math.round(sz*.38)+'px;font-weight:700;flex:0 0 '+sz+'px">'+abbr(x)+'</span>';return '<img src="'+esc(u)+'" width="'+sz+'" height="'+sz+'" style="object-fit:contain;flex:0 0 '+sz+'px" onerror="this.style.display=\'none\'">'}
+function fmx(f){return String(f||"").split("").map(function(x){var k=x=="W"?"V":(x=="L"?"D":"E");return '<span class="fm f'+k+'" style="text-align:center">'+k+'</span>'}).join("")}
+function pois(l,k){var p=Math.exp(-l);for(var i=1;i<=k;i++)p*=l/i;return p}
+function f2c(v){return (+v).toFixed(2).replace(".",",")}
+function form5(sm,tid){tid=String(tid);var l5=(sm.lastFiveGames||[]).filter(function(x){return String(x.team.id)==tid})[0];if(!l5)return null;var now=new Date(),gf=0,ga=0,n=0,f="";
+ (l5.events||[]).forEach(function(e){if(new Date(e.gameDate)>now)return;var hs=+e.homeTeamScore,as=+e.awayTeamScore;if(isNaN(hs)||isNaN(as))return;var mine=String(e.homeTeamId)==tid?hs:as,his=String(e.homeTeamId)==tid?as:hs;gf+=mine;ga+=his;n++;f+=(mine>his?"V":(mine<his?"D":"E"))});
+ return n?{gf:gf,ga:ga,n:n,f:f}:null}
+function estimCO(fh,fa){if(!fh||!fa)return null;var lg=1.3;
+ var lh=Math.max(.2,(fh.gf/fh.n)*(fa.ga/fa.n)/lg*1.08),la=Math.max(.2,(fa.gf/fa.n)*(fh.ga/fh.n)/lg/1.08);
+ var ph=0,pd=0,pa=0,o25=0,o15=0,bt=0,bs=[0,0,0];
+ for(var i=0;i<=9;i++)for(var j=0;j<=9;j++){var p=pois(lh,i)*pois(la,j);if(i>j)ph+=p;else if(i==j)pd+=p;else pa+=p;if(i+j>2)o25+=p;if(i+j>1)o15+=p;if(i>0&&j>0)bt+=p;if(p>bs[0])bs=[p,i,j]}
+ var s=ph+pd+pa;return{h:ph/s*100,d:pd/s*100,a:pa/s*100,o:o25/s*100,o15:o15/s*100,bt:bt/s*100,sc:bs[1]+"-"+bs[2],lh:lh,la:la}}
+function copaMatchData(id){var s=CO.sum[id];if(!s||s.err||s.loading||!s.boxscore)return null;
+ var tm={},nz=0;(s.boxscore.teams||[]).forEach(function(t){var m={};(t.statistics||[]).forEach(function(x){var v=parseFloat(String(x.displayValue).replace(",","."));if(!isNaN(v))m[x.name]=v});tm[String(t.team.id)]=m;if((m.totalShots||0)+(m.wonCorners||0)+(m.foulsCommitted||0)>0)nz++});
+ var nt=Object.keys(tm).length;return{teams:tm,tracked:nz>0||nt==0}}
+var TDEP={totalShots:1,shotsOnTarget:1,wonCorners:1,foulsCommitted:1,possessionPct:1,saves:1,offsides:1,accuratePasses:1,totalPasses:1};
+function copaTeamMatches(tid){tid=String(tid);var sc=CO.sched[tid];if(!sc||!sc.L)return null;var A=[];
+ sc.L.forEach(function(e){var d=copaMatchData(e.id);if(!d)return;var m=d.teams[tid];if(!m)return;var o={__e:e,__tracked:d.tracked};Object.keys(m).forEach(function(k){o[k]=m[k]});A.push(o)});
+ return A}
+function copaMatchTotals(tid1,tid2){var ids={},T=[];[tid1,tid2].forEach(function(tid){var sc=CO.sched[String(tid)];if(!sc||!sc.L)return;
+ sc.L.forEach(function(e){if(ids[e.id])return;ids[e.id]=1;var d=copaMatchData(e.id);if(!d)return;var m={__e:e,__tracked:d.tracked};Object.keys(d.teams).forEach(function(t2){Object.keys(d.teams[t2]).forEach(function(k){m[k]=(m[k]||0)+d.teams[t2][k]})});T.push(m)})});return T}
+function avgT(A,k){var s=0,n=0;(A||[]).forEach(function(m){if(TDEP[k]&&!m.__tracked)return;if(m[k]!=null){s+=m[k];n++}});return n?{v:s/n,n:n}:null}
+function avg(A,k){var s=0,n=0;(A||[]).forEach(function(m){if(m[k]!=null){s+=m[k];n++}});return n?{v:s/n,n:n}:null}
+function pts5(f){var s=0;String(f||"").split("").forEach(function(x){s+=x=="W"?3:x=="D"?1:0});return s}
+function cx(l,v,pck,km,col){return '<div class="kc"><div class="kl">'+l+'</div><div class="kv">'+v+'</div><div class="kb"><i style="width:'+Math.max(2,Math.min(100,pck))+'%;background:'+(col||"var(--lime)")+'"></i></div><div class="km">'+km+'</div></div>'}
+function sheetCopa(e){
+ var c=e.competitions[0],h0=comp(e,"home"),a0=comp(e,"away"),st=e.status.type,live=st.state!="pre",post=!!st.completed;
+ var d=new Date(e.date),sm=CO.sum[e.id]||{};
+ var h='<div class="back" data-copab="1">‹ Volver</div>';
+ h+='<div class="card"><div class="lg"><span>Copa del Rey · '+esc(rlab(e))+'</span><span>'+d.getDate()+"/"+(d.getMonth()+1)+' · '+hhmm(e.date)+'</span></div>';
+ h+='<div class="hd"><div class="tm">'+logo(h0,34)+'<b>'+esc(h0.team.displayName)+'</b><small>Local</small><div>'+fmx(h0.form)+'</div></div><div class="vs">'+(st.state!="pre"?esc(h0.score||"0")+' - '+esc(a0.score||"0"):'VS')+'<br><small>'+esc(st.state=="pre"?hhmm(e.date):(st.shortDetail||st.description||''))+'</small></div><div class="tm">'+logo(a0,34)+'<b>'+esc(a0.team.displayName)+'</b><small>Visitante</small><div>'+fmx(a0.form)+'</div></div></div>';
+ if(c.venue&&c.venue.fullName)h+='<div class="note" style="margin-top:6px">'+esc(c.venue.fullName)+'</div>';
+ h+='</div>';
+ if(sm.loading)return h+'<div class="empty">Cargando datos del partido…</div>';
+ if(sm.err)return h+'<div class="empty">No se pudieron cargar los datos de ESPN para este partido.</div>';
+ var fh=form5(sm,h0.team.id),fa=form5(sm,a0.team.id);
+ var AH=copaTeamMatches(h0.team.id),AA=copaTeamMatches(a0.team.id);
+ var nCopa=(AH?AH.length:0)+(AA?AA.length:0);
+ if(st.state=="pre"){
+  var o=(c.odds||[])[0];
+  var have=[],miss=[];(fh&&fa?have:miss).push('forma de los últimos 5');(nCopa?have:miss).push('estadísticas de esta Copa ('+nCopa+' partido'+(nCopa==1?'':'s')+' jugado'+(nCopa==1?'':'s')+', según seguimiento de ESPN)');miss.push('cuotas 1X2 de mercado','goles esperados (xG)');
+  h+='<div class="f31"><div class="f31q"><div class="f31qt"><span>Datos disponibles para este partido</span><b>ESPN</b></div><div class="note" style="margin:4px 0 0">Hay '+have.join(' y ')+'. Faltan '+miss.join(' y ')+': ESPN no los publica y no se inventan.</div></div></div>';
+  var P=estimCO(fh,fa);
+  if(P){var mx=Math.max(P.h,P.d,P.a),ks=[['Victoria local',P.h,h0.team.displayName],['Empate',P.d,'Ninguno gana'],['Victoria visitante',P.a,a0.team.displayName]];
+   h+='<div class="f31g">';ks.forEach(function(k){h+='<div class="f31c'+(k[1]==mx?' top':'')+'"><div class="f31l">'+k[0]+'</div><div class="f31p">'+k[1].toFixed(1).replace('.',',')+'%</div><div class="f31n">'+esc(k[2])+'</div><div class="f31b"><i style="width:'+Math.round(k[1])+'%"></i></div></div>'});h+='</div>';
+   var fh2=P.h>=P.a,fv=fh2?[h0,P.h,P.lh,P.la,a0]:[a0,P.a,P.la,P.lh,h0],kind=fv[1]>=60?'Favorito claro':fv[1]>=45?'Ligero favorito':'Partido abierto';
+   var why=[];
+   why.push('Goles esperados por el modelo (estimación): '+esc(fv[0].team.displayName)+' '+f2c(fv[2])+' frente a '+f2c(fv[3])+'. Total esperado: '+f2c(P.lh+P.la)+'.');
+   if(fh&&fa)why.push('Forma reciente (todas las competiciones): '+esc(h0.team.displayName)+' '+fh.gf+'-'+fh.ga+' goles en '+fh.n+' partidos; '+esc(a0.team.displayName)+' '+fa.gf+'-'+fa.ga+' en '+fa.n+'.');
+   if(P.d>=28)why.push('El empate pesa un '+Math.round(P.d)+'%: no se puede descartar.');
+   why.push('Marcador más probable de la estimación: '+P.sc+'.');
+   why.push('Sin cuotas de mercado 1X2: este 1X2 es una estimación propia con los goles de la forma reciente, no una medida. Una probabilidad no es una certeza.');
+   why.push('Ojo: la forma no distingue el nivel del rival. Con equipos de categorías tan distintas la estimación es menos fiable que entre equipos de la misma liga.');
+   h+='<div class="f31h"><b>'+kind+'</b><div class="note" style="margin:3px 0 0">'+(kind=='Partido abierto'?'Ninguna opción pasa del 45%.':esc(fv[0].team.displayName)+' sale con un '+Math.round(fv[1])+'%.')+'</div></div>';
+   h+='<div class="f31w"><div class="f31wt">Por qué el modelo ve así el partido</div>';why.forEach(function(w){h+='<div class="f31wi"><i></i><span>'+w+'</span></div>'});h+='</div>';
+   var cans=[{n:"Doble oportunidad: "+h0.team.displayName+" o empate",p:P.h+P.d},{n:"Doble oportunidad: empate o "+a0.team.displayName,p:P.d+P.a},{n:"Doble oportunidad: "+h0.team.displayName+" o "+a0.team.displayName,p:P.h+P.a},{n:"Más de 1,5 goles",p:P.o15},{n:"Más de 2,5 goles",p:P.o},{n:"Menos de 2,5 goles",p:100-P.o},P.bt>=50?{n:"Ambos marcan",p:P.bt}:{n:"No marcan ambos",p:100-P.bt},{n:"Gana "+h0.team.displayName,p:P.h},{n:"Gana "+a0.team.displayName,p:P.a},{n:"Empate",p:P.d}];
+   cans=cans.filter(function(x){return x.p>=45&&x.p<=90}).sort(function(a,b){return b.p-a.p});
+   var an1=[];
+   an1.push('Forma reciente (todas las competiciones): '+esc(h0.team.displayName)+' '+fh.f.split('').join('-')+' con '+fh.gf+'-'+fh.ga+' goles en '+fh.n+' partidos; '+esc(a0.team.displayName)+' '+fa.f.split('').join('-')+' con '+fa.gf+'-'+fa.ga+' en '+fa.n+'.');
+   an1.push('Con esos goles, el modelo (estimación propia) espera '+f2c(P.lh)+' goles de '+esc(h0.team.displayName)+' y '+f2c(P.la)+' de '+esc(a0.team.displayName)+'; marcador más probable: '+P.sc+'.');
+   if(nCopa)an1.push('De lo jugado en esta Copa hay medias medidas por ESPN en “Esperados” (con su n); en campos pequeños ESPN no mide tiros ni córners, y esos partidos no cuentan en las medias.');
+   else an1.push('Ninguno de los dos ha jugado aún esta Copa: no hay córners, tarjetas ni tiros medidos de esta edición.');
+   an1.push('Faltan cuotas 1X2 de mercado y goles esperados (xG): ESPN no los publica. La forma no distingue el nivel del rival, así que con equipos de categorías distintas la estimación es menos fiable.');
+   h+='<div class="sec">Análisis del partido</div><div class="f31w"><div class="f31wt">El mejor análisis (estimación propia)</div>';an1.forEach(function(w){h+='<div class="f31wi"><i></i><span>'+w+'</span></div>'});
+   if(cans.length)h+='<div class="f31wi"><i></i><span>Si tengo que quedarme con una selección, me inclino por <b>'+esc(cans[0].n)+' ('+Math.round(cans[0].p)+'%)</b>. Es orientativa, no una apuesta segura: una probabilidad del '+Math.round(cans[0].p)+'% falla aproximadamente 1 de cada '+Math.max(1,Math.round(100/(100-cans[0].p)))+' veces.</span></div>';
+   else h+='<div class="f31wi"><i></i><span>Sin una selección clara: ninguna opción entra en el rango útil (45-90%). Partido abierto.</span></div>';
+   h+='</div>';
+   h+='<div class="sec">Probabilidades clave (estimación propia)</div><div class="kg">'+cx('Más de 2,5 goles',Math.round(P.o)+'%',P.o,'Estimación propia')+cx('Ambos marcan',Math.round(P.bt)+'%',P.bt,'Estimación propia','#ffb03a')+cx('Goles esperados (estim.)',f2c(P.lh+P.la),(P.lh+P.la)/6*100,'Poisson con la forma')+'</div>';
+   if(o&&o.overUnder)h+='<div class="note">Línea de goles del mercado: más/menos '+String(o.overUnder).replace('.',',')+' ('+esc((o.provider||{}).name||'casas')+').</div>';
+  }else{h+='<div class="card"><div class="note" style="margin:0">Sin forma reciente suficiente para estimar el 1X2 de este partido.</div></div>'}
+  if(nCopa){
+   var T=copaMatchTotals(h0.team.id,a0.team.id);
+   var rows=[['Córners','wonCorners',16],['Tarjetas amarillas','yellowCards',8],['Tiros','totalShots',40],['Tiros a puerta','shotsOnTarget',16]];
+   h+='<div class="sec">Esperados: media de esta Copa (medido por ESPN)</div><div class="kg">';
+   rows.forEach(function(r){var th=avgT(AH,r[1]),ta=avgT(AA,r[1]),tt=avgT(T,r[1]);
+    if(!tt){h+=cx(r[0]+' esperados','s/d',0,'ESPN no ha medido esta métrica en los partidos de Copa de estos equipos');return}
+    var km='medias por equipo: '+(th?esc(h0.team.abbreviation||h0.team.displayName.slice(0,3))+' '+f2c(th.v)+(th.n?' (n='+th.n+')':''):'local s/d')+' · '+(ta?esc(a0.team.abbreviation||a0.team.displayName.slice(0,3))+' '+f2c(ta.v)+(ta.n?' (n='+ta.n+')':''):'visitante s/d');
+    h+=cx(r[0]+' esperados',f2c(tt.v),tt.v/r[2]*100,km)});
+   h+='</div><div class="note">Medias de los partidos de esta Copa jugados por estos equipos (medido por ESPN). Las métricas de partidos sin seguimiento de ESPN no cuentan: en campos pequeños ESPN solo registra marcador y tarjetas. Con tan pocos partidos es orientativo.</div>';
+  }else{h+='<div class="card"><div class="note" style="margin:0">Ninguno de los dos equipos ha jugado aún esta Copa: no hay esperados de córners, tarjetas ni tiros medidos. Aparecerán en cuanto haya partidos jugados.</div></div>'}
+  if(fh&&fa){
+   function cnt(f,ch){return String(f||"").split("").filter(function(x){return x==ch}).length}
+   var frows=[['Victorias',cnt(fh.f,'V'),cnt(fa.f,'V'),'5'],['Empates',cnt(fh.f,'E'),cnt(fa.f,'E'),'5'],['Derrotas',cnt(fh.f,'D'),cnt(fa.f,'D'),'5'],['Goles a favor',fh.gf,fa.gf,null],['Goles en contra',fh.ga,fa.ga,null],['Goles por partido',fh.gf/fh.n,fa.gf/fa.n,null]];
+   h+='<div class="sec">Forma de los equipos (últimos 5, todas las competiciones)</div><div class="card">';
+   frows.forEach(function(r){var a=+r[1],b=+r[2],mx=r[3]?+r[3]:Math.max(a,b,.1);
+    var da=(r[1]%1?f2c(r[1]):String(r[1])),db=(r[2]%1?f2c(r[2]):String(r[2]));
+    h+='<div style="display:flex;align-items:center;gap:6px;padding:4px 0"><b style="width:32px;text-align:left;font-size:13px">'+da+'</b><div style="flex:1;display:flex;justify-content:flex-end"><i style="display:block;height:6px;border-radius:3px;background:var(--lime);width:'+Math.max(3,Math.round(a/mx*100))+'%"></i></div><span class="note" style="margin:0;min-width:92px;text-align:center">'+r[0]+'</span><div style="flex:1"><i style="display:block;height:6px;border-radius:3px;background:#5c6f62;width:'+Math.max(3,Math.round(b/mx*100))+'%"></i></div><b style="width:32px;text-align:right;font-size:13px">'+db+'</b></div>'});
+   h+='<div class="note" style="margin-top:6px">'+esc(h0.team.displayName)+' (lima) frente a '+esc(a0.team.displayName)+' (gris). Datos medidos por ESPN en los últimos 5 partidos de cada equipo, todas las competiciones.</div></div>';
+  }else{h+='<div class="card"><div class="note" style="margin:0">Sin datos de forma de ESPN para estos equipos.</div></div>'}
+  return h;
+ }
+ var stH={},stA={};(sm.boxscore?sm.boxscore.teams||[]:[]).forEach(function(t){var dst=String(t.team.id)==String(h0.team.id)?stH:stA;(t.statistics||[]).forEach(function(x){dst[x.name]=x.displayValue})});
+ var md=copaMatchData(e.id);
+ var rows2=[["Posesión (%)","possessionPct"],["Tiros","totalShots"],["Tiros a puerta","shotsOnTarget"],["Córners","wonCorners"],["Faltas","foulsCommitted"],["Tarjetas amarillas","yellowCards"],["Tarjetas rojas","redCards"],["Paradas","saves"],["Fueras de juego","offsides"]];
+ h+='<div class="sec">Estadísticas del partido (medido por ESPN)</div><div class="card">';
+ var any=0;
+ rows2.forEach(function(r){var vh=stH[r[1]],va=stA[r[1]];if(vh==null&&va==null)return;if(md&&!md.tracked&&TDEP[r[1]])return;any=1;
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #223028"><b style="min-width:44px;text-align:left">'+esc(vh==null?'—':vh)+'</b><span class="note" style="margin:0">'+r[0]+'</span><b style="min-width:44px;text-align:right">'+esc(va==null?'—':va)+'</b></div>'});
+ h+='</div>';
+ if(!any)h=h.replace('<div class="card"></div>','');
+ if(md&&!md.tracked)h+='<div class="note">ESPN no ha hecho seguimiento de tiros, córners ni faltas en este partido (campo pequeño): solo hay marcador, tarjetas y sucesos. Los ceros no son datos reales.</div>';
+ var evs=(sm.keyEvents||[]).filter(function(x){var t=(x.type||{}).text||"";return /Goal|Card|Penalty|Substitution/i.test(t)});
+ if(evs.length){h+='<div class="sec">Sucesos</div><div class="card">';
+  evs.forEach(function(x){h+='<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #223028"><b style="min-width:38px;color:var(--lime)">'+esc((x.clock||{}).displayValue||'')+'</b><span style="font-size:13px">'+esc(x.text||((x.type||{}).text||''))+'</span></div>'});
+  h+='</div><div class="note">Sucesos con el texto original de ESPN (en inglés).</div>'}
+ return h}
+function listCopa(){
+ loadCopa();var R=CO.sc;
+ var h='<div class="sec">Copa del Rey</div><div class="note">Fuente alternativa: ESPN (la fuente principal no tiene estadísticas de estos partidos). Todos los partidos de la Copa del Rey de los próximos días, con directo. El 1-X-2 y las selecciones de la lista son estimación propia (forma reciente medida por ESPN), no cuotas de mercado. Las fichas mezclan datos medidos (etiquetados) con estimaciones propias (marcadas como estimación). ESPN no publica goles esperados (xG).</div>';
+ if(!R||(R.n>0&&!R.ev.length))return h+'<div class="empty">Cargando partidos de Copa…</div>';
+ if(!R.ev.length)return h+'<div class="empty">No hay partidos de Copa del Rey en los próximos días.</div>';
+ var ev=R.ev.slice().sort(function(a,b){return a.date<b.date?-1:1});
+ var last='',live=0;
+ ev.forEach(function(e){var c=e.competitions[0],h0=comp(e,"home"),a0=comp(e,"away");if(!h0||!a0)return;
+  var st=e.status.type;if(st.state=="in")live=1;
+  var dk=dayOf(e.date),d=new Date(e.date);
+  if(dk!=last){last=dk;h+='<div class="lgh">'+esc(d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))+(e.season&&e.season.slug?' · '+esc(rlab(e)):'')+'</div>'}
+  function tm(x){return '<div style="display:flex;align-items:center;gap:6px;margin-top:3px">'+logo(x,18)+esc(x.team.displayName)+(st.state!="pre"?' <b>'+esc(x.score||"0")+'</b>':'')+'</div>'}
+  var pxl='',lch='';
+  if(st.state=="pre"){loadSum(e.id);var sml=CO.sum[e.id];
+   if(sml&&!sml.loading&&!sml.err){var fl=form5(sml,h0.team.id),fl2=form5(sml,a0.team.id),PL=estimCO(fl,fl2);
+    if(PL){var mxL=Math.max(PL.h,PL.d,PL.a);function bxL(l,v){return '<span class="px'+(v==mxL?' fv':'')+'"><small>'+l+'</small>'+Math.round(v)+'%</span>'}
+     pxl='<div class="pxs">'+bxL('1',PL.h)+bxL('X',PL.d)+bxL('2',PL.a)+'</div>';
+     var hn=h0.team.displayName,an=a0.team.displayName;
+     var dc=[{n:"Doble oportunidad: "+hn+" o empate",p:PL.h+PL.d},{n:"Doble oportunidad: empate o "+an,p:PL.d+PL.a},{n:"Doble oportunidad: "+hn+" o "+an,p:PL.h+PL.a}].sort(function(a,b){return b.p-a.p})[0];
+     var LG=[dc,{n:"Más de 1,5 goles",p:PL.o15},PL.bt>=50?{n:"Ambos marcan",p:PL.bt}:{n:"No marcan ambos",p:100-PL.bt}].sort(function(a,b){return b.p-a.p});
+     lch='<div class="lch33">'+LG.map(function(x){var c=x.p>=70?'g':(x.p>=55?'o':'r');return '<span class="chip33 '+c+'">'+esc(x.n)+' <b>'+Math.round(x.p)+'%</b></span>'}).join('')+'</div>'}}}
+  h+='<div class="mrr33"><div class="mr" data-copa="'+e.id+'"><div class="tm0">'+(st.state=="pre"?hhmm(e.date):esc(st.shortDetail||st.description||''))+'</div><div class="nm">'+tm(h0)+tm(a0)+'</div>'+pxl+'</div>'+lch+'</div>'});
+ if(live&&!CO.t1)CO.t1=setTimeout(function(){CO.t1=0;if(S.tab!="copa")return;CO.sc=null;CO.by={};Object.keys(CO.sum).forEach(function(k){delete CO.sum[k]});loadCopa();render()},90000);
+ return h}
+var prior=render;
+render=function(){
+ if(S.tab=="copa"){
+  [].forEach.call(document.querySelectorAll('#nav div'),function(x){x.className=x.dataset.t==S.tab?'on':''});
+  var nav=document.getElementById('nav'),act=nav&&nav.querySelector('[data-t=copa]');if(act)act.scrollIntoView({block:'nearest',inline:'nearest'});
+  var dEl=document.getElementById('days');if(dEl)dEl.style.display='none';
+  if(CO.sel&&CO.by[CO.sel]){var e=CO.by[CO.sel],h0=comp(e,"home"),a0=comp(e,"away");loadSum(e.id);if(h0)loadSched(h0.team.id);if(a0)loadSched(a0.team.id);document.getElementById('main').innerHTML=sheetCopa(e);return}
+  if(CO.sel&&!CO.by[CO.sel]){if(CO.sc&&CO.sc.n==0)CO.sel=null;else{loadCopa();document.getElementById('main').innerHTML='<div class="empty">Cargando partidos de Copa…</div>';return}}
+  document.getElementById('main').innerHTML=listCopa();return}
+ CO.sel=null;prior()};
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-copab]");if(b){CO.sel=null;render();window.scrollTo(0,CO.sy||0);return}var t=ev.target.closest&&ev.target.closest("[data-copa]");if(!t)return;CO.sy=window.scrollY;CO.sel=t.getAttribute("data-copa");render();window.scrollTo(0,0)});
+try{if(location.hash.indexOf("#copa")==0){S.tab="copa";localStorage.tab="copa";var m=location.hash.match(/#copa-(\d+)/);if(m)CO.sel=m[1]}}catch(e){}
+render()})();
+</script>
+
 </body></html>
