@@ -121,7 +121,9 @@ function comb(P){var C=[];P.forEach(function(p){var L=legs(p).filter(function(l)
  h+='</div><div class="card"><div class="row"><div><div class="note">Cuota justa combinada</div><div class="big">'+(1/pr).toFixed(2)+'</div></div><div style="text-align:right"><div class="note">Probabilidad</div><div class="big">'+(pr*100).toFixed(1)+'%</div></div></div>';
  h+='<div class="note">Es decir, 1 de cada '+Math.round(1/pr)+'. La cuota real de la casa suele ser algo menor que la justa. No es segura: es una combinada con argumentos. Probabilidades calculadas como si los partidos fueran independientes.</div></div>';
  return h}
-function loadNba(d){if(S.nba["l"+d])return;S.nba["l"+d]=1;get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+d.replace(/-/g,""),function(ok,o){try{S.nba[d]=ok?JSON.parse(o).events||[]:[]}catch(e){S.nba[d]=[]}if(S.tab=="nba")render()})}
+function loadNba(d){if(S.nba["l"+d])return;S.nba["l"+d]=1;var pv=ymd(new Date(new Date(d+"T12:00:00").getTime()-864e5)),ds=[pv,d],n=ds.length,A=[],seen={};
+ function fin(){if(--n)return;S.nba[d]=A;if(S.tab=="nba")render()}
+ ds.forEach(function(dd){get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+dd.replace(/-/g,""),function(ok,o){try{if(ok)JSON.parse(o).events.forEach(function(e){if(!seen[e.id]&&dayOf(e.date)==d){seen[e.id]=1;A.push(e)}})}catch(x){}fin()})})}
 function ligV(){var c={};S.preds.forEach(function(p){c[p.event.league_name]=(c[p.event.league_name]||0)+1});var ks=Object.keys(c).sort(lcmp);
  var h='<div class="sec">Mis ligas</div><div class="note">Toca para activar o quitar. Solo salen las ligas con partidos próximos.</div><div class="card">';
  ks.forEach(function(k){h+='<div class="leg"><span>'+esc(k)+' <span class="note">('+c[k]+')</span></span><span class="tg'+(S.off[k]?"":" on")+'" data-l="'+esc(k)+'">'+(S.off[k]?"Off":"On")+'</span></div>'});
