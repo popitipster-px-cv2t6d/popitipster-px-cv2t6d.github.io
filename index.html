@@ -84,10 +84,10 @@ function card(p,full){var e=p.event,m=p.markets,r=m.match_result,b=best(p);
  var h='<div class="card"><div class="lg"><span>'+esc(e.league_name)+'</span><span>'+hhmm(e.event_date)+'</span></div><div class="teams">'+esc(e.home_team)+' <span style="color:var(--mut)">vs</span> '+esc(e.away_team)+'</div>';
  h+='<div class="bar"><i class="b1" style="width:'+r.prob_home+'%"></i><i class="bx" style="width:'+r.prob_draw+'%"></i><i class="b2" style="width:'+r.prob_away+'%"></i></div><div class="pr"><span>1 '+Math.round(r.prob_home)+'%</span><span>X '+Math.round(r.prob_draw)+'%</span><span>2 '+Math.round(r.prob_away)+'%</span></div>';
  h+='<div class="chips"><span class="chip top">'+esc(b.n)+' <small>'+Math.round(b.p)+'%</small></span>';
- h+='<span class="chip">Marcador '+esc(m.score.most_likely)+'</span>';
+ h+='<span class="chip">Marcador '+esc(m.score.most_likely||'sin datos')+'</span>';
  h+='<span class="chip">+2,5 goles <small>'+Math.round(m.over_under.prob_over_25)+'%</small></span><span class="chip">Ambos marcan <small>'+Math.round(m.btts.prob_yes)+'%</small></span>';
  if(m.corners)h+='<span class="chip">+9,5 córners <small>'+Math.round(m.corners.prob_over_95)+'%</small></span>';
- h+='<span class="chip">xG '+m.expected_goals.home+' - '+m.expected_goals.away+'</span></div>';
+ h+=(m.expected_goals.home==null||m.expected_goals.away==null?'<span class="chip">xG sin datos</span>':'<span class="chip">xG '+m.expected_goals.home+' - '+m.expected_goals.away+'</span>')+'</div>';
  h+=S.det[e.id]?'<div class="det">'+S.det[e.id]+'</div>':'<div class="btn" data-e="'+e.id+'">Tarjetas y remates</div>';
  return h+'</div>'}
 function render(){
@@ -150,10 +150,10 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-d],[
 S.sort=localStorage.sort||"g";
 function staV(P){var h='<div class="sec">Stats del día</div><div class="note">Ordena los partidos por lo que esperas.</div><div class="row" style="gap:6px;justify-content:flex-start;margin-bottom:8px">';
  [["g","Goles"],["c","Córners"],["b","Ambos marcan"]].forEach(function(x){h+='<span class="tg'+(S.sort==x[0]?" on":"")+'" data-s="'+x[0]+'">'+x[1]+'</span>'});h+='</div>';
- var A=P.slice();var f={g:function(p){return p.markets.expected_goals.home+p.markets.expected_goals.away},c:function(p){return p.markets.corners?p.markets.corners.prob_over_95:0},b:function(p){return p.markets.btts.prob_yes}}[S.sort];
+ var A=P.slice();var f={g:function(p){return xgT(p)},c:function(p){return p.markets.corners?p.markets.corners.prob_over_95:0},b:function(p){return p.markets.btts.prob_yes}}[S.sort];
  A.sort(function(a,b){return f(b)-f(a)});
  if(!A.length)return h+'<div class="empty">No hay partidos este día en tus ligas.</div>';
- h+='<div class="card">';A.forEach(function(p){var m=p.markets;h+='<div class="leg"><div><b>'+esc(p.event.home_team)+' - '+esc(p.event.away_team)+'</b><div class="note">'+esc(p.event.league_name)+' · '+hhmm(p.event.event_date)+'</div></div><div style="text-align:right;font-size:12px">xG '+(m.expected_goals.home+m.expected_goals.away).toFixed(1)+'<br>BTTS '+Math.round(m.btts.prob_yes)+'% · Córn+9,5 '+Math.round(m.corners?m.corners.prob_over_95:0)+'%</div></div>'});
+ h+='<div class="card">';A.forEach(function(p){var m=p.markets;h+='<div class="leg"><div><b>'+esc(p.event.home_team)+' - '+esc(p.event.away_team)+'</b><div class="note">'+esc(p.event.league_name)+' · '+hhmm(p.event.event_date)+'</div></div><div style="text-align:right;font-size:12px">xG '+(xgT(p)<0?'s/d':xgT(p).toFixed(1))+'<br>BTTS '+Math.round(m.btts.prob_yes)+'% · Córn+9,5 '+Math.round(m.corners?m.corners.prob_over_95:0)+'%</div></div>'});
  return h+'</div>'}
 /* tarjetas y remates derivados */
 function pois(l,k){var s=0,t=Math.exp(-l);for(var i=0;i<=k;i++){s+=t;t=t*l/(i+1)}return s}
@@ -163,10 +163,16 @@ function pOverN(m,sd,line){return (1-ncdf((line-m)/sd))*100}
 function sget(id,f){var k="s"+id;try{var c=JSON.parse(localStorage[k]||"null");if(c)return f(c)}catch(e){}
  get(API+"events/"+id+"/stats/",function(ok,o){var r=null;if(ok)try{var s=JSON.parse(o).stats,g=function(x){return x?{sh:x.total_shots,sot:x.shots_on_target,yc:x.yellow_cards,rc:x.red_cards,co:x.corner_kicks}:null};r={h:g(s.home),a:g(s.away)};if(!r.h||r.h.sh==null)r=null}catch(e){}
   if(r)try{localStorage[k]=JSON.stringify(r)}catch(e){}f(r)})}
-function teamForm(tid,f){get(API+"events/?team_id="+tid+"&status=finished&limit=20",function(ok,o){if(!ok)return f(null,true);var ev=[];try{ev=JSON.parse(o).results}catch(e){}
-  ev.sort(function(a,b){return a.event_date<b.event_date?1:-1});S.formc=S.formc||{};S.formc[tid]=ev.slice(0,5).filter(function(e){return e.home_score!=null&&e.away_score!=null}).map(function(e){var m=e.home_team_id==tid?e.home_score:e.away_score,o=e.home_team_id==tid?e.away_score:e.home_score;return m>o?'G':m<o?'P':'E'});ev=ev.slice(0,14);var left=ev.length,res=[];if(!left)return f(null);
-  ev.forEach(function(e,i){sget(e.id,function(s){left--;if(s){var mine=e.home_team_id==tid?s.h:s.a,opp=e.home_team_id==tid?s.a:s.h;if(mine&&opp)res.push({i:i,m:mine,o:opp})}
-   if(left==0){res.sort(function(a,b){return a.i-b.i});res=res.slice(0,6);f(res.length>=2?res:null)}})})})}
+function teamForm(tid,f){
+ function core(ev,sfn){ev.sort(function(a,b){return a.event_date<b.event_date?1:-1});S.formc=S.formc||{};S.formc[tid]=ev.slice(0,5).filter(function(e){return e.home_score!=null&&e.away_score!=null}).map(function(e){var m=e.home_team_id==tid?e.home_score:e.away_score,o=e.home_team_id==tid?e.away_score:e.home_score;return m>o?'G':m<o?'P':'E'});ev=ev.slice(0,14);var left=ev.length,res=[];if(!left)return f(null);
+  ev.forEach(function(e,i){sfn(e.id,function(s){left--;if(s){var mine=e.home_team_id==tid?s.h:s.a,opp=e.home_team_id==tid?s.a:s.h;if(mine&&opp)res.push({i:i,m:mine,o:opp})}
+   if(left==0){res.sort(function(a,b){return a.i-b.i});res=res.slice(0,6);f(res.length>=2?res:null)}})})}
+ function legacy(){get(API+"events/?team_id="+tid+"&status=finished&limit=20",function(ok,o){if(!ok){S.lastErr=String(o);return f(null,true)}var ev=[];try{ev=JSON.parse(o).results}catch(e){}core(ev,sget)})}
+ /* v39b: el proxy devuelve la forma del equipo ya calculada (1 consulta en vez de 15); misma muestra: 20 partidos para la racha, 14 para las estadísticas. Si el proxy es el antiguo (404) se usa el camino de siempre. */
+ get(PX+"/v39/teamform/"+tid,function(ok,o){var j=null;if(ok)try{j=JSON.parse(o)}catch(e){}
+  if(j&&j.events&&j.stats)return core(j.events,function(id,cb){cb(j.stats[id]||null)});
+  if(!ok&&/HTTP 404/.test(String(o)))return legacy();
+  S.lastErr=String(ok?"respuesta no válida":o);f(null,true)},60000)}
 function leagueAvg(lid,f){var k="M"+lid;try{var c=JSON.parse(localStorage[k]||"null");if(c&&Date.now()-c.t<864e5)return f(c.v)}catch(e){}
  get(API+"events/?league_id="+lid+"&status=finished&limit=30",function(ok,o){var ev=[];if(ok)try{ev=JSON.parse(o).results}catch(e){}
   ev=ev.filter(function(e){return e.home_score!=null&&e.away_score!=null});var n=ev.length;if(n<4)return f(null);
@@ -181,16 +187,16 @@ S.tfc={};
 function tf(tid,f){if(S.tfc[tid]!==undefined)return f(S.tfc[tid]);var w=S.tfw=S.tfw||{};if(w[tid]){w[tid].push(f);return}w[tid]=[f];teamForm(tid,function(x,er){if(!er)S.tfc[tid]=x;var q=w[tid];delete w[tid];q.forEach(function(g){g(x,er)})})}
 function computeStats(p,cb){var e=p.event,H=null,A=null,d=0,neterr=false;
  function fin(){if(++d<2)return;if(neterr)return cb(null);
-  var xh=p.markets.expected_goals.home,xa=p.markets.expected_goals.away,hs,as,ht,at,hy,ay,src;
-  function done(){cb({cards:hy+ay,shots:hs+as,sot:ht+at,hs:hs,as:as,ht:ht,at:at,hy:hy,ay:ay,src:src})}
+  var xh=p.markets.expected_goals.home,xa=p.markets.expected_goals.away,hs,as,ht,at,hy,ay,src,kind,xnull=(xh==null||xa==null);if(xnull){xh=1.4;xa=1.4}
+  function done(){if(xnull&&src)src+=' La fuente no da goles esperados de este partido: no se ajusta por goles.';cb({kind:kind,cards:hy+ay,shots:hs+as,sot:ht+at,hs:hs,as:as,ht:ht,at:at,hy:hy,ay:ay,src:src})}
   if(H&&A){var n=Math.min(H.length,A.length);
    hs=(avg(H,function(x){return x.m.sh})+avg(A,function(x){return x.o.sh}))/2;as=(avg(A,function(x){return x.m.sh})+avg(H,function(x){return x.o.sh}))/2;
    ht=(avg(H,function(x){return x.m.sot})+avg(A,function(x){return x.o.sot}))/2;at=(avg(A,function(x){return x.m.sot})+avg(H,function(x){return x.o.sot}))/2;
    hy=avg(H,function(x){return x.m.yc});ay=avg(A,function(x){return x.m.yc});if(hy==null)hy=1.9;if(ay==null)ay=1.9;
-   src="Media de los últimos "+n+" partidos de cada equipo (a favor y en contra).";done()}
+   src="Media de los últimos "+n+" partidos de cada equipo (a favor y en contra).";kind='teams';done()}
   else leagueAvg(e.league_id,function(L){
-   if(L&&L.sh!=null){var fh=0.75+0.25*xh/1.4,fa=0.75+0.25*xa/1.4;hs=L.sh*fh;as=L.sh*fa;ht=L.sot*fh;at=L.sot*fa;hy=L.yc;ay=L.yc;src="No hay estadísticas de estos equipos. Estimación con la media de la liga ajustada por goles esperados."}
-   else{hs=8.5+3.2*xh;as=8.5+3.2*xa;ht=hs*.34;at=as*.34;hy=1.9;ay=1.9;src="Esta competición no tiene estadísticas en la fuente. Aproximación general a partir de los goles esperados y medias típicas de fútbol: úsala solo como orientación."}
+   if(L&&L.sh!=null){var fh=0.75+0.25*xh/1.4,fa=0.75+0.25*xa/1.4;hs=L.sh*fh;as=L.sh*fa;ht=L.sot*fh;at=L.sot*fa;hy=L.yc;ay=L.yc;src="No hay estadísticas de estos equipos. Estimación con la media de la liga ajustada por goles esperados.";kind='league'}
+   else{hs=8.5+3.2*xh;as=8.5+3.2*xa;ht=hs*.34;at=as*.34;hy=1.9;ay=1.9;src="Esta competición no tiene estadísticas en la fuente. Aproximación general a partir de los goles esperados y medias típicas de fútbol: úsala solo como orientación.";kind='generic'}
    done()})}
  tf(e.home_team_id,function(x,er){H=x;if(er)neterr=true;fin()});tf(e.away_team_id,function(x,er){A=x;if(er)neterr=true;fin()})}
 function loadDet(id,btn){var p=S.preds.filter(function(x){return x.event.id==id})[0];if(!p)return;btn.textContent="Calculando…";
@@ -208,7 +214,7 @@ function loadDet(id,btn){var p=S.preds.filter(function(x){return x.event.id==id}
   S.det[id]=r;render()})}
 /* inicio: ranking por métrica */
 S.metric=localStorage.metric||"g";S.rk={};
-var MET={g:["Goles","xG total",function(p){return p.markets.expected_goals.home+p.markets.expected_goals.away},function(v){return v.toFixed(1)}],
+var MET={g:["Goles","xG total",function(p){return xgT(p)},function(v){return v<0?"s/d":v.toFixed(1)}],
  c:["Córners","prob. +9,5",function(p){return p.markets.corners?p.markets.corners.prob_over_95:0},function(v){return Math.round(v)+"%"}],
  s:["Tiros","tiros esperados",function(c){return c.shots},function(v){return v.toFixed(1)}],
  o:["A puerta","a puerta esperados",function(c){return c.sot},function(v){return v.toFixed(1)}],
@@ -220,7 +226,7 @@ function calcDay(P){var key=S.day+"|"+Object.keys(S.off).join(",");var st=S.rk[k
 function homeV(P){var h='<div class="sec">Top 3 del día</div>';
  var T=P.map(function(p){return{p:p,b:best(p)}}).filter(function(t){return t.b.p<=88}).sort(function(a,b){return b.b.p-a.b.p}).slice(0,3);
  if(!T.length)h+='<div class="empty">'+(S.loading?"Cargando…":(S.err?"No se pudo cargar. Toca el indicador de arriba a la derecha para reintentar.":"No hay partidos este día en tus ligas."))+'</div>';
- h+='<div class="t3">';T.forEach(function(t,i){var e=t.p.event;h+='<div class="t3c" data-o="'+e.id+'"><div class="lg"><span class="n">#'+(i+1)+' · '+esc(e.league_name)+'</span><span>'+hhmm(e.event_date)+'</span></div><div class="teams">'+esc(e.home_team)+' <span style="color:var(--mut)">vs</span> '+esc(e.away_team)+'</div><div class="chips"><span class="chip top">'+esc(t.b.n)+' <small>'+Math.round(t.b.p)+'%</small></span><span class="chip">'+esc(t.p.markets.score.most_likely)+'</span></div></div>'});
+ h+='<div class="t3">';T.forEach(function(t,i){var e=t.p.event;h+='<div class="t3c" data-o="'+e.id+'"><div class="lg"><span class="n">#'+(i+1)+' · '+esc(e.league_name)+'</span><span>'+hhmm(e.event_date)+'</span></div><div class="teams">'+esc(e.home_team)+' <span style="color:var(--mut)">vs</span> '+esc(e.away_team)+'</div><div class="chips"><span class="chip top">'+esc(t.b.n)+' <small>'+Math.round(t.b.p)+'%</small></span><span class="chip">'+esc(t.p.markets.score.most_likely||'s/d')+'</span></div></div>'});
  h+='</div><div class="note">Se descartan las opciones de más del 88%, que casi no pagan. Ninguna es segura.</div>';
  h+='<div class="sec">Partidos por valores medios</div><div class="mch">';
  ["g","c","s","o","y"].forEach(function(k){h+='<span class="mc'+(S.metric==k?" on":"")+'" data-m="'+k+'">'+MET[k][0]+'</span>'});h+='</div>';
@@ -253,16 +259,16 @@ function detailV(){if(S.selK=="el")return elD();if(S.selK=="nba")return nbaD();i
  var L=D&&D.L,c=D&&D.c;
  function pc(x){return x==null?null:Math.round(x)+"%"}
  function nu(x,d){return x==null?null:x.toFixed(d==null?1:d)}
- var ce=cornExp(m.corners),xg=m.expected_goals.home+m.expected_goals.away;
+ var ce=cornExp(m.corners),noxg=(m.expected_goals.home==null||m.expected_goals.away==null),xg=noxg?0:m.expected_goals.home+m.expected_goals.away;
  if(S.dtab=="gen"){
   h+='<div class="bl"><span style="color:var(--lime)">'+esc(e.home_team)+' '+Math.round(r.prob_home)+'%</span><span>Empate '+Math.round(r.prob_draw)+'%</span><span style="color:#e7ecd8">'+esc(e.away_team)+' '+Math.round(r.prob_away)+'%</span></div><div class="bar" style="height:12px"><i class="b1" style="width:'+r.prob_home+'%"></i><i class="bx" style="width:'+r.prob_draw+'%"></i><i class="b2" style="width:'+r.prob_away+'%"></i></div>';
   h+=bestCard(p,S.odds&&S.odds[e.id]);h+=comboV(p);
-  h+='<div class="sec">Probabilidades clave</div><div class="kg">'+cell("Más de 2,5 goles",Math.round(o.prob_over_25)+"%",o.prob_over_25,L?pc(L.o25):null)+cell("Más de 1,5 goles",Math.round(o.prob_over_15)+"%",o.prob_over_15,L?pc(L.o15):null)+cell("Ambos marcan",Math.round(m.btts.prob_yes)+"%",m.btts.prob_yes,L?pc(L.btts):null,"#ffb03a")+cell("Goles esperados",xg.toFixed(2),xg/6*100,L?nu(L.g):null)+
+  h+='<div class="sec">Probabilidades clave</div><div class="kg">'+cell("Más de 2,5 goles",Math.round(o.prob_over_25)+"%",o.prob_over_25,L?pc(L.o25):null)+cell("Más de 1,5 goles",Math.round(o.prob_over_15)+"%",o.prob_over_15,L?pc(L.o15):null)+cell("Ambos marcan",Math.round(m.btts.prob_yes)+"%",m.btts.prob_yes,L?pc(L.btts):null,"#ffb03a")+cell("Goles esperados",noxg?"sin datos":xg.toFixed(2),xg/6*100,L?nu(L.g):null)+
    (c?cell("Tarjetas esperadas",c.cards.toFixed(1),c.cards/8*100,L&&L.yc!=null?nu(L.yc*2):null,"#ffb03a"):cell("Tarjetas esperadas","…",0,null))+(ce?cell("Córners esperados",ce.toFixed(2),ce/16*100,L&&L.co!=null?nu(L.co*2):null):cell("Córners esperados","n/d",0,null))+
    (c?cell("Tiros esperados",c.shots.toFixed(1),c.shots/40*100,L&&L.sh!=null?nu(L.sh*2):null,"#ffb03a"):cell("Tiros esperados","…",0,null))+(c?cell("Tiros a puerta esperados",c.sot.toFixed(1),c.sot/14*100,L&&L.sot!=null?nu(L.sot*2):null):cell("Tiros a puerta esperados","…",0,null))+'</div>';
-  h+='<div class="note">Marcador más probable: <b>'+esc(m.score.most_likely)+'</b>. Favorito del modelo: <b>'+esc(best(p).n)+' ('+Math.round(best(p).p)+'%)</b>.</div>'}
+  h+='<div class="note">Marcador más probable: <b>'+esc(m.score.most_likely||'sin datos')+'</b>. Opción más probable del modelo: <b>'+esc(best(p).n)+' ('+Math.round(best(p).p)+'%)</b>.</div>'}
  if(S.dtab=="jug"){h+=playersV(e)}
- if(S.dtab=="gol"){h+='<div class="sec">Goles</div><div class="kg">'+cell("Goles esperados "+esc(e.home_team),m.expected_goals.home.toFixed(2),m.expected_goals.home/3*100,null)+cell("Goles esperados "+esc(e.away_team),m.expected_goals.away.toFixed(2),m.expected_goals.away/3*100,null)+cell("Más de 1,5",Math.round(o.prob_over_15)+"%",o.prob_over_15,L?pc(L.o15):null)+cell("Más de 2,5",Math.round(o.prob_over_25)+"%",o.prob_over_25,L?pc(L.o25):null)+cell("Más de 3,5",Math.round(o.prob_over_35)+"%",o.prob_over_35,L?pc(L.o35):null)+cell("Ambos marcan",Math.round(m.btts.prob_yes)+"%",m.btts.prob_yes,L?pc(L.btts):null,"#ffb03a")+'</div><div class="note">Marcador más probable: <b>'+esc(m.score.most_likely)+'</b>. Media liga: últimos '+(L?L.n:"?")+' partidos de la competición.</div>'}
+ if(S.dtab=="gol"){h+='<div class="sec">Goles</div><div class="kg">'+cell("Goles esperados "+esc(e.home_team),(m.expected_goals.home==null?"sin datos":m.expected_goals.home.toFixed(2)),(m.expected_goals.home||0)/3*100,null)+cell("Goles esperados "+esc(e.away_team),(m.expected_goals.away==null?"sin datos":m.expected_goals.away.toFixed(2)),(m.expected_goals.away||0)/3*100,null)+cell("Más de 1,5",Math.round(o.prob_over_15)+"%",o.prob_over_15,L?pc(L.o15):null)+cell("Más de 2,5",Math.round(o.prob_over_25)+"%",o.prob_over_25,L?pc(L.o25):null)+cell("Más de 3,5",Math.round(o.prob_over_35)+"%",o.prob_over_35,L?pc(L.o35):null)+cell("Ambos marcan",Math.round(m.btts.prob_yes)+"%",m.btts.prob_yes,L?pc(L.btts):null,"#ffb03a")+'</div><div class="note">Marcador más probable: <b>'+esc(m.score.most_likely||'sin datos')+'</b>. Media liga: últimos '+(L?L.n:"?")+' partidos de la competición.</div>'}
  if(S.dtab=="tir"){h+='<div class="sec">Tiros</div>'+(c?'<div class="kg">'+cell("Tiros totales",c.shots.toFixed(1),c.shots/40*100,L&&L.sh!=null?nu(L.sh*2):null,"#ffb03a")+cell("A puerta",c.sot.toFixed(1),c.sot/14*100,L&&L.sot!=null?nu(L.sot*2):null)+cell("Tiros "+esc(e.home_team),c.hs.toFixed(1),c.hs/25*100,L&&L.sh!=null?nu(L.sh):null,"#ffb03a")+cell("Tiros "+esc(e.away_team),c.as.toFixed(1),c.as/25*100,L&&L.sh!=null?nu(L.sh):null,"#ffb03a")+cell("A puerta "+esc(e.home_team),c.ht.toFixed(1),c.ht/9*100,L&&L.sot!=null?nu(L.sot):null)+cell("A puerta "+esc(e.away_team),c.at.toFixed(1),c.at/9*100,L&&L.sot!=null?nu(L.sot):null)+'</div>'+lines("remates",c.shots,function(l){return pOverN(c.shots,5,l)},2)+lines("a puerta",c.sot,function(l){return pOverP(c.sot,l)},1)+'<div class="note">'+c.src+' Estimación propia.</div>':'<div class="empty">Calculando…</div>')}
  if(S.dtab=="cor"){h+='<div class="sec">Córners</div><div class="kg">'+(ce?cell("Córners esperados",ce.toFixed(2),ce/16*100,L&&L.co!=null?nu(L.co*2):null):"")+cell("Más de 8,5",Math.round(m.corners.prob_over_85)+"%",m.corners.prob_over_85,null)+cell("Más de 9,5",Math.round(m.corners.prob_over_95)+"%",m.corners.prob_over_95,null)+cell("Más de 10,5",Math.round(m.corners.prob_over_105)+"%",m.corners.prob_over_105,null)+'</div><div class="note">Probabilidades del modelo de BSD. Córners esperados: estimados a partir de ellas.</div>'}
  if(S.dtab=="tar"){h+='<div class="sec">Tarjetas</div>'+(c?'<div class="kg">'+cell("Amarillas esperadas",c.cards.toFixed(1),c.cards/8*100,L&&L.yc!=null?nu(L.yc*2):null,"#ffb03a")+cell(esc(e.home_team),c.hy.toFixed(1),c.hy/4*100,L&&L.yc!=null?nu(L.yc):null,"#ffb03a")+cell(esc(e.away_team),c.ay.toFixed(1),c.ay/4*100,L&&L.yc!=null?nu(L.yc):null,"#ffb03a")+'</div>'+lines("tarjetas",c.cards,function(l){return pOverP(c.cards,l)},1)+'<div class="note">'+c.src+' Estimación propia.</div>':'<div class="empty">Calculando…</div>')}
@@ -273,7 +279,7 @@ function openMatch(id){S.selK=null;S.sel=id;S.dtab="gen";S.dd=S.dd||{};history.p
  leagueAvg(p.event.league_id,function(L){S.dd[id]=S.dd[id]||{};S.dd[id].L=L;if(S.sel==id)render()});
  computeStats(p,function(c){S.dd[id]=S.dd[id]||{};S.dd[id].c=c;if(S.sel==id)render()});
  S.odds=S.odds||{};if(S.odds[id]===undefined){S.odds[id]=null;get(API+"events/"+id+"/odds/",function(ok,o){try{var j=JSON.parse(o);S.odds[id]=ok&&j.odds?j.odds:0}catch(x){S.odds[id]=0}if(S.sel==id)render()})}
- loadPl(p.event.home_team_id);loadPl(p.event.away_team_id)}
+}
 window.__back=function(){if(S.sel){S.sel=null;render();return true}return false};
 window.addEventListener("popstate",function(){if(S.sel){S.sel=null;render()}});
 
@@ -872,21 +878,21 @@ render()})();
 /* v31 ficha: cabecera de análisis con 1X2 grande, calidad de datos y por qué el favorito. Diseño propio. Sustituye solo la barrita 1X2 de la pestaña General; modelos y datos sin cambios. */
 (function(){
 var prior=detailV;
-function pts(tid){var f=(S.formc&&S.formc[tid])||[],s=0;f.forEach(function(x){s+=x=='W'?3:x=='D'?1:0});return f.length?{s:s,n:f.length}:null}
+function pts(tid){var f=(S.formc&&S.formc[tid])||[],s=0;f.forEach(function(x){s+=(x=='W'||x=='G')?3:(x=='D'||x=='E')?1:0});return f.length?{s:s,n:f.length}:null}
 function fiche(p){
  var e=p.event,m=p.markets,r=m.match_result,D=S.dd&&S.dd[e.id],xh=m.expected_goals.home,xa=m.expected_goals.away,tot=xh+xa;
  var ks=[['1',r.prob_home,'Victoria local',e.home_team],['X',r.prob_draw,'Empate','Ninguno gana'],['2',r.prob_away,'Victoria visitante',e.away_team]],mx=Math.max(r.prob_home,r.prob_draw,r.prob_away);
- var av=[!!(D&&D.L),!!(D&&D.c),!!(m.corners&&cornExp(m.corners)),!!(S.formc&&S.formc[e.home_team_id]&&S.formc[e.home_team_id].length),!!(S.odds&&S.odds[e.id])],na=av.filter(Boolean).length,pc=Math.round(na/5*100);
+ var av=[!!(D&&D.L),!!(D&&D.c&&D.c.kind=='teams'),!!(m.corners&&cornExp(m.corners)),!!(S.formc&&S.formc[e.home_team_id]&&S.formc[e.home_team_id].length),!!(S.odds&&S.odds[e.id])],na=av.filter(Boolean).length-(xh==null?1:0),pc=Math.round(Math.max(na,0)/5*100);
  var lab=na>=4?'Alta':na>=2?'Media':'Baja';
- var h='<div class="f31"><div class="f31q"><div class="f31qt"><span>Datos disponibles para este partido</span><b>'+lab+' · '+na+' de 5</b></div><div class="f31qb"><i style="width:'+pc+'%"></i></div><div class="note" style="margin:4px 0 0">Forma, histórico, tarjetas y tiros, córners y cuotas. Cuantos más haya, más fiable la estimación.</div></div>';
+ var h='<div class="f31"><div class="f31q"><div class="f31qt"><span>Datos disponibles para este partido</span><b>'+lab+' · '+na+' de 5</b></div><div class="f31qb"><i style="width:'+pc+'%"></i></div><div class="note" style="margin:4px 0 0">'+(function(){var nm=['histórico de la liga','estadísticas de los equipos (tarjetas y tiros)','córners','forma reciente','cuotas de mercado'],ok=[],no=[];av.forEach(function(v,i){(v?ok:no).push(nm[i])});if(xh==null)no.push('goles esperados');return (ok.length?'Disponible: '+ok.join(', ')+'. ':'')+(no.length?'Falta: '+no.join(', ')+'. ':'')})()+'Cuantos más datos haya, más fiable la estimación.</div></div>';
  h+='<div class="f31g">';ks.forEach(function(k){h+='<div class="f31c'+(k[1]==mx?' top':'')+'"><div class="f31l">'+k[2]+'</div><div class="f31p">'+k[1].toFixed(1).replace('.',',')+'%</div><div class="f31n">'+esc(k[3])+'</div><div class="f31b"><i style="width:'+Math.round(k[1])+'%"></i></div></div>'});h+='</div>';
  var fav=r.prob_home>=r.prob_away?['home',e.home_team,r.prob_home,xh,xa,e.home_team_id,e.away_team_id]:['away',e.away_team,r.prob_away,xa,xh,e.away_team_id,e.home_team_id];
  var kind=fav[2]>=60?'Favorito claro':fav[2]>=45?'Ligero favorito':'Partido abierto';
  var why=[];
- if(Math.abs(xh-xa)>=0.15)why.push('Goles esperados: '+esc(fav[1])+' '+fav[3].toFixed(2).replace('.',',')+' frente a '+fav[4].toFixed(2).replace('.',',')+' ('+(fav[3]>fav[4]?'+':'')+(fav[3]-fav[4]).toFixed(2).replace('.',',')+').');
+ if(xh!=null&&xa!=null&&Math.abs(xh-xa)>=0.15)why.push('Goles esperados: '+esc(fav[1])+' '+fav[3].toFixed(2).replace('.',',')+' frente a '+fav[4].toFixed(2).replace('.',',')+' ('+(fav[3]>fav[4]?'+':'')+(fav[3]-fav[4]).toFixed(2).replace('.',',')+').');
  var a=pts(fav[5]),b=pts(fav[6]);if(a&&b)why.push('Forma reciente: '+a.s+' puntos en los últimos '+a.n+' frente a '+b.s+' del rival en '+b.n+'.');
  if(r.prob_draw>=30)why.push('El empate pesa un '+Math.round(r.prob_draw)+'%: no es un resultado que se pueda descartar.');
- why.push('Total de goles esperados en el partido: '+tot.toFixed(2).replace('.',',')+'.');
+ if(xh!=null&&xa!=null)why.push('Total de goles esperados en el partido: '+tot.toFixed(2).replace('.',',')+'.');else why.push('La fuente no da goles esperados ni marcador probable de este partido (pasa en eliminatorias de copa con equipos menores). Solo hay 1X2, más/menos y ambos marcan: la estimación es menos fiable.');
  h+='<div class="f31h"><b>'+kind+'</b><div class="note" style="margin:3px 0 0">'+(kind=='Partido abierto'?'Ninguna opción pasa del 45%.':esc(fav[1])+' sale con un '+Math.round(fav[2])+'%.')+' Una probabilidad no es una certeza: mira Fiabilidad e Historial para ver cuánto acierta el modelo de verdad.</div></div>';
  h+='<div class="f31w"><div class="f31wt">Por qué el modelo ve así el partido</div>';why.forEach(function(w){h+='<div class="f31wi"><i></i><span>'+w+'</span></div>'});h+='</div></div>';
  return h}
@@ -1365,6 +1371,9 @@ body{background:var(--bg) linear-gradient(180deg,#16234e 0,#0a1128 320px) fixed}
 </style>
 
 <script>
+function xgT(p){var x=p&&p.markets&&p.markets.expected_goals;return x&&x.home!=null&&x.away!=null?x.home+x.away:-1}
+</script>
+<script>
 /* Arreglo de los "..." y "n/d" (aditivo). La fuente gratuita responde HTTP 429 (demasiadas peticiones) cuando una ficha lanza decenas de consultas a la vez. Ahora: las consultas a esa fuente van en cola de 3 en 3, una misma consulta no se repite mientras está en curso, y si llega un 429 se pausa TODA la cola (espera creciente 3, 6, 10 y 15 s) antes de reintentar, hasta 4 veces. Agotados los intentos no se sigue insistiendo: la ficha muestra "sin datos" y un botón para reintentar a mano. No cambia datos ni modelos. */
 (function(){
 var g0=get0,act=0,q=[],MAXC=3,pauseUntil=0,tim=null,wait=[3000,6000,10000,15000],inflight={};
@@ -1376,7 +1385,7 @@ function run(j){act++;(function go(){g0(j.u,function(ok,o){var s=String(o);
  finish(j,ok,o)},j.ms)})()}
 get0=function(u,f,ms){if(typeof API!=="undefined"&&u.indexOf(API)==0){if(inflight[u]){inflight[u].fs.push(f);return}var j={u:u,fs:[f],ms:ms,n:0};inflight[u]=j;q.push(j);pump();return}return g0(u,f,ms)}
 /* ficha de Partidos: si las estadísticas no llegaron tras los reintentos, decirlo claro en vez de dejar "..." */
-var pd=detailV;detailV=function(){var h=pd();try{if(!S.sel||S.selK)return h;var D=S.dd&&S.dd[S.sel];if(D&&D.c===null){h=h.replace(/<div class="kv">…<\/div>/g,'<div class="kv" style="font-size:15px">sin datos</div>');var k='<div class="sec">Probabilidades clave</div>',i=h.indexOf(k);if(i>=0)h=h.slice(0,i)+'<div class="f31h" style="border-color:#f0a12a;background:rgba(240,161,42,.08)"><b style="color:#f0a12a">Estadísticas no disponibles ahora</b><div class="note" style="margin:3px 0 0">La fuente gratuita ha dicho que hay demasiadas consultas y no ha respondido tras varios intentos. Tarjetas y tiros salen como "sin datos", no como cifra.</div><div class="btn" data-exretry="1" style="margin-top:8px">Reintentar estadísticas</div></div>'+h.slice(i)}}catch(e){}return h};
+var pd=detailV;detailV=function(){var h=pd();try{if(!S.sel||S.selK)return h;var D=S.dd&&S.dd[S.sel];if(D&&D.c===null){h=h.replace(/<div class="kv">…<\/div>/g,'<div class="kv" style="font-size:15px">sin datos</div>');var k='<div class="sec">Probabilidades clave</div>',i=h.indexOf(k);if(i>=0)h=h.slice(0,i)+'<div class="f31h" style="border-color:#f0a12a;background:rgba(240,161,42,.08)"><b style="color:#f0a12a">Estadísticas no disponibles ahora</b><div class="note" style="margin:3px 0 0">'+(/429/.test(S.lastErr||'')?'La fuente gratuita limita las consultas y no ha respondido tras varios intentos.':'No se pudo cargar el historial de los equipos ('+esc(S.lastErr||'sin respuesta')+').')+' Tarjetas y tiros salen como "sin datos", no como cifra.</div><div class="btn" data-exretry="1" style="margin-top:8px">Reintentar estadísticas</div></div>'+h.slice(i)}else if(D&&D.c&&D.c.kind&&D.c.kind!='teams'){var k2='<div class="sec">Probabilidades clave</div>',i2=h.indexOf(k2);if(i2>=0)h=h.slice(0,i2)+'<div class="f31h" style="border-color:#f0a12a;background:rgba(240,161,42,.08)"><b style="color:#f0a12a">Tarjetas y tiros: sin datos de estos equipos</b><div class="note" style="margin:3px 0 0">La fuente no tiene estadísticas de partidos recientes de estos equipos. '+(D.c.kind=='league'?'Las cifras de tarjetas y tiros de abajo no son de ellos: son la media de la competición ajustada por goles esperados (si los hay).':'La fuente no tiene estadísticas de esta competición. Las cifras de tarjetas y tiros de abajo son una aproximación general de fútbol, no datos de estos equipos.')+' Úsalas solo como orientación.</div></div>'+h.slice(i2)}}catch(e){}return h};
 document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest("[data-exretry]");if(!t||!S.sel)return;var id=S.sel,p=S.preds.filter(function(x){return x.event.id==id})[0];if(!p)return;S.dd[id].c=undefined;render();computeStats(p,function(c){S.dd[id]=S.dd[id]||{};S.dd[id].c=c;if(S.sel==id)render()})});
 })();
 </script>
@@ -1450,5 +1459,11 @@ render=function(){if(S.tab!="amer")S.exSel=null;
  document.getElementById('main').insertAdjacentHTML('beforeend',h)};
 document.addEventListener("click",function(ev){var d=ev.target.closest&&ev.target.closest("[data-exdt]");if(d){EX.dt=d.getAttribute("data-exdt");render();return}var b=ev.target.closest&&ev.target.closest("[data-exb]");if(b){S.exSel=null;EX.dt="gen";render();window.scrollTo(0,EX.sy||0);return}var t=ev.target.closest&&ev.target.closest("[data-ex]");if(!t)return;EX.sy=window.scrollY;S.exSel=t.getAttribute("data-ex");EX.dt="gen";render();window.scrollTo(0,0)});
 render()})();
+</script>
+<script>
+/* v39b: datos que la fuente no da (xG y marcador null) ya no se muestran como 0.00/null ni elevan la confianza. La carga de equipos pide menos partidos (9 en vez de 14). */
+(function(){var bc=bestCard;bestCard=function(p,od){var h=bc(p,od);try{if(h&&p&&xgT(p)<0&&h.indexOf('f39w')<0){var k=h.lastIndexOf('</div>');h=h.slice(0,k)+'<div class="note f39w" style="margin-top:6px;color:#f0a12a">Sin goles esperados ni marcador probable de la fuente para este partido: confianza menor. Solo se apoya en 1X2, más/menos y ambos marcan.</div>'+h.slice(k)}}catch(e){}return h};
+var _pv=playersV;playersV=function(e){try{loadPl(e.home_team_id);loadPl(e.away_team_id)}catch(x){}return _pv(e)};
+})();
 </script>
 </body></html>
