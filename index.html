@@ -1748,4 +1748,48 @@ nbaV=function(){if(S.bk=="cla")return '<div class="mch"><span class="mc" data-bk
 })();
 </script>
 
+<script>
+/* v44: pestana Clasificacion en la ficha de futbol (orden de David 2/12: "En este apartado quiero q metas la clasificacion"). Aditivo: solo se anade el chip y su vista; nada existente cambia. Tabla real de ESPN por liga; si la fuente gratuita no cubre la competicion, se dice. */
+(function(){
+var CLAMAP={"3":"esp.1","38":"esp.2","1":"eng.1","12":"eng.2","91":"eng.5","39":"eng.fa","4":"ita.1","100":"ita.2","101":"ita.3","102":"ita.3","103":"ita.3","5":"ger.1","94":"ger.2","43":"ger.dfb_pokal","6":"fra.1","89":"fra.2","10":"ned.1","108":"ned.2","2":"por.1","18":"usa.1","19":"mex.1","9":"bra.1","80":"col.1","41":"esp.copa_del_rey","42":"ita.coppa_italia","13":"sco.1","11":"tur.1","107":"tur.2","23":"den.1","26":"swe.1","54":"nor.1","96":"aut.1","99":"cze.1","49":"jpn.1","104":"aus.1","29":"caf.champions","28":"nga.1","7":"uefa.champions","15":"sui.1","24":"gre.1","35":"bra.copa_do_brazil","36":"esp.w.1","84":"den.1","85":"arg.1","86":"eng.3","87":"eng.4","111":"chi.1","112":"ecu.1","114":"arg.copa","81":"col.copa"};
+function claSlug(e){var m=CLAMAP[String(e.league_id)];if(m)return m;var n=(e.league_name||"").toLowerCase();
+ if(n.indexOf("champions league")>=0)return n.indexOf("caf")>=0?"caf.champions":"uefa.champions";
+ if(n.indexOf("europa league")>=0)return "uefa.europa";
+ if(n.indexOf("conference")>=0)return "uefa.europa.conf";
+ return null}
+S.cla=S.cla||{};S.claL=S.claL||{};
+function claLoad(slug){if(S.claL[slug])return;S.claL[slug]=1;get("https://site.api.espn.com/apis/v2/sports/soccer/"+slug+"/standings",function(ok,o){try{
+ if(!ok){S.claL[slug]=0;return}
+ var j=JSON.parse(o),gr=[];
+ (j.children||[]).forEach(function(c){var rows=[];((c.standings&&c.standings.entries)||[]).forEach(function(en){var v={};en.stats.forEach(function(s){v[s.name]=s.value});rows.push({n:en.team.shortDisplayName||en.team.displayName,lg:en.team.logos&&en.team.logos[0]&&en.team.logos[0].href,pj:v.gamesPlayed||0,w:v.wins||0,t:v.ties||0,l:v.losses||0,gf:v.pointsFor||0,ga:v.pointsAgainst||0,pts:v.points!=null?v.points:0,rk:v.rank||99})});
+  rows.sort(function(a,b){return a.rk-b.rk||(b.pts-a.pts)||((b.gf-b.ga)-(a.gf-a.ga))});if(rows.length)gr.push({n:c.name||"",rows:rows})});
+ S.cla[slug]=gr}catch(x){S.claL[slug]=0}
+ if(S.sel&&S.dtab=="cla")render()})}
+function claNN(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g,"").replace(/\b(fc|cf|ac|ud|cd|afc|sc|ssc|ca|sd|bk|fk|sk|rc|rcd|club|de)\b/g,"").replace(/\s+/g," ").trim()}
+function claHit(a,b){a=claNN(a);b=claNN(b);if(!a||!b)return false;return a==b||(a.length>=4&&b.indexOf(a)>=0)||(b.length>=4&&a.indexOf(b)>=0)}
+function claV(p){var e=p.event,slug=claSlug(e);
+ if(!slug)return '<div class="sec">Clasificación</div><div class="card"><div class="note" style="margin:0">Sin clasificación para esta competición: la fuente gratuita (ESPN) no la cubre. Lo demás de la ficha sigue igual.</div></div>';
+ claLoad(slug);var gr=S.cla[slug];
+ if(!gr)return '<div class="sec">Clasificación</div><div class="empty">Cargando clasificación…</div>';
+ if(!gr.length)return '<div class="sec">Clasificación</div><div class="card"><div class="note" style="margin:0">No hay tabla ahora mismo para esta competición (eliminatoria o fuera de temporada en la fuente).</div></div>';
+ var h='<div class="sec">Clasificación · '+esc(e.league_name)+'</div>';
+ gr.forEach(function(g,gi){if(gr.length>1)h+='<div class="lgh">'+esc(g.n)+'</div>';h+='<div class="card" style="padding:6px 14px">';
+  g.rows.forEach(function(r,i){var hit=claHit(r.n,e.home_team)||claHit(r.n,e.away_team);var dg=r.gf-r.ga;
+   h+='<div class="leg"'+(hit?' style="background:rgba(182,242,58,.10);border-radius:8px;padding-left:6px;padding-right:6px"':"")+'><span><b style="color:'+(hit?"var(--lime)":"var(--mut)")+'">'+(i+1)+'</b> <span style="position:relative;display:inline-block;width:18px;height:18px;vertical-align:middle">'+flg(r.lg,18)+'</span> <span'+(hit?' style="color:var(--lime);font-weight:700"':"")+'>'+esc(r.n)+'</span></span><span><span class="note" style="margin:0">'+r.pj+' · '+r.w+'-'+r.t+'-'+r.l+' · '+(dg>0?"+":"")+dg+'</span> <b>'+r.pts+'</b></span></div>'});
+  h+='</div>'});
+ return h+'<div class="note">Jugados · G-E-P · diferencia de goles · puntos. Datos reales de ESPN; los dos equipos del partido, en verde.</div>'}
+var st44=document.createElement('style');st44.textContent='.tabs2{flex-wrap:wrap}.tabs2 span{flex:1 1 auto}';document.head.appendChild(st44);
+var priorDetailV44=detailV;
+detailV=function(){var h=priorDetailV44();
+ try{
+  if(S.selK)return h;
+  var p=S.preds&&S.sel?S.preds.filter(function(x){return x.event.id==S.sel})[0]:null;
+  if(!p)return h;
+  h=h.replace('data-dt="tar">Tarjetas</span>','data-dt="tar">Tarjetas</span><span class="'+(S.dtab=="cla"?"on":"")+'" data-dt="cla">Clasificación</span>');
+  if(S.dtab=="cla")h+=claV(p);
+ }catch(x){}
+ return h};
+})();
+</script>
+
 </body></html>
