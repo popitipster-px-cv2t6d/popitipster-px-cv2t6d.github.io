@@ -4,7 +4,7 @@
 if(!window.Native){window.Native={get:function(url,id){var h=new URL(url).hostname,o={},u=url;
 if(h=="popitipster-proxy.onrender.com")o.headers={"X-Popi":APPK};
 else if(h=="tipsterplatform.com")u="https://api.allorigins.win/raw?url="+encodeURIComponent(url);
-else if(h.indexOf("espn.com")<0){window.__cb(id,false,"host");return}
+else if(h.indexOf("espn.com")<0&&h!="api.the-odds-api.com"){window.__cb(id,false,"host");return}
 fetch(u,o).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}).then(function(t){window.__cb(id,true,t)}).catch(function(e){window.__cb(id,false,String(e))})}}}
 </script><style>
 :root{--bg:#0f1411;--card:#18201b;--card2:#222c26;--lime:#b6f23a;--tx:#f4f8f1;--mut:#adb9b0;--red:#ff7a6e}
@@ -1633,6 +1633,119 @@ render=function(){
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-copab]");if(b){CO.sel=null;render();window.scrollTo(0,CO.sy||0);return}var t=ev.target.closest&&ev.target.closest("[data-copa]");if(!t)return;CO.sy=window.scrollY;CO.sel=t.getAttribute("data-copa");render();window.scrollTo(0,0)});
 try{if(location.hash.indexOf("#copa")==0){S.tab="copa";localStorage.tab="copa";var m=location.hash.match(/#copa-(\d+)/);if(m)CO.sel=m[1]}}catch(e){}
 render()})();
+</script>
+
+<script>
+/* v43 (aditivo): cuotas reales de The Odds API (plan gratuito, casas de la UE) para los partidos de NBA en los que ESPN no trae cuota (sobre todo dias futuros). No toca nada de lo que ya habia: solo rellena cuando faltan cuotas. Cache de 20 h en el aparato para no gastar el cupo gratis (500 creditos/mes). */
+(function(){
+var OAKEY='55fc5e56a9eed25e6ddd69a01e4cbdf8';
+var OAURL='https://api.the-odds-api.com/v4/sports/basketball_nba/odds/?apiKey='+OAKEY+'&regions=eu&markets=h2h,spreads,totals&oddsFormat=decimal&dateFormat=iso';
+S.nbaOA=null;S.nbaOAL=0;
+function loadNbaOA(){if(S.nbaOAL)return;S.nbaOAL=1;
+ try{var c=JSON.parse(localStorage.getItem('nbaOA43')||'null');if(c&&c.t&&(Date.now()-c.t)<20*3600*1000&&c.d&&c.d.length){S.nbaOA=c.d;return}}catch(x){}
+ get(OAURL,function(ok,o){try{if(!ok)return;var j=JSON.parse(o);if(!j||!j.length)return;S.nbaOA=j;try{localStorage.setItem('nbaOA43',JSON.stringify({t:Date.now(),d:j}))}catch(x){}if(S.tab=='nba'||S.selK=='nba')render()}catch(x){}})}
+function normOA(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+var OAPREF=['pinnacle','marathonbet','williamhill','unibet_se','betsson','nordicbet','coolbet','sport888','tipico_de','betfair_ex_eu'];
+function oaBk(bks){if(!bks||!bks.length)return null;var i,b;for(i=0;i<OAPREF.length;i++){b=bks.filter(function(x){return x.key==OAPREF[i]&&x.markets&&x.markets.some(function(m){return m.key=='h2h'})})[0];if(b)return b}return bks.filter(function(x){return x.markets&&x.markets.some(function(m){return m.key=='h2h'})})[0]||null}
+function oaFind(e){if(!S.nbaOA)return null;var c=e.competitions[0],t=c.competitors,hm=t.filter(function(x){return x.homeAway=='home'})[0],aw=t.filter(function(x){return x.homeAway=='away'})[0];if(!hm||!aw)return null;var hn=normOA(hm.team.displayName),an=normOA(aw.team.displayName),et=+new Date(e.date),r=null;
+ S.nbaOA.forEach(function(o){if(r)return;if(normOA(o.home_team)==hn&&normOA(o.away_team)==an&&Math.abs(+new Date(o.commence_time)-et)<3*3600*1000)r=o});
+ return r}
+var priorNbaInfo43=nbaInfo;
+nbaInfo=function(e){var I=priorNbaInfo43(e);try{
+ if(!I||I.st.state!='pre')return I;
+ loadNbaOA();
+ if(I.mh==null){var o=oaFind(e);if(o){var b=oaBk(o.bookmakers);if(b){
+  var mk={};b.markets.forEach(function(m){mk[m.key]=m});
+  var H=mk.h2h;if(H){var ho=H.outcomes.filter(function(x){return normOA(x.name)==normOA(I.hm.team.displayName)})[0],ao=H.outcomes.filter(function(x){return normOA(x.name)==normOA(I.aw.team.displayName)})[0];
+   if(ho&&ao&&+ho.price>1&&+ao.price>1){I.dh=+ho.price;I.da=+ao.price;var pa=1/I.dh,pb=1/I.da;I.mh=pa/(pa+pb);I.ma=pb/(pa+pb);I.ph=I.mh;I.pa=I.ma;I.src='mercado';I.oaSrc=1}}
+  var od2={provider:{displayName:(b.title||b.key)+' (The Odds API)'}};
+  var SP=mk.spreads;if(SP){var sh=SP.outcomes.filter(function(x){return normOA(x.name)==normOA(I.hm.team.displayName)})[0];if(sh&&sh.point!=null)od2.details=I.hm.team.abbreviation+' '+String(sh.point).replace('.',',')}
+  var TO=mk.totals;if(TO){var ov=TO.outcomes.filter(function(x){return /^over$/i.test(x.name)})[0],un=TO.outcomes.filter(function(x){return /^under$/i.test(x.name)})[0];
+   if(ov&&ov.point!=null){od2.overUnder=ov.point;I.ln=ov.point;I.dov=+ov.price||null;I.dun=un?+un.price:null;if(I.sum)I.pov=1-ncdf((I.ln-I.sum)/24)}}
+  I.od=od2;
+ }}}}catch(x){}
+ return I};
+var priorNbaD43=nbaD;
+nbaD=function(){var h=priorNbaD43();try{var I=S.nbaIdx&&S.nbaIdx[S.sel];if(I&&I.oaSrc){h=h.replace(', vía ESPN).',').').replace('la cuota de ESPN/DraftKings','la cuota de '+esc(I.od.provider.displayName))}}catch(x){}return h};
+})();
+</script>
+
+<script>
+/* v43b (aditivo): props de jugador NBA con aciertos en los ultimos 10 partidos (ESPN, datos reales partido a partido), clasificacion NBA y calificacion automatica de los picks de ganador. No toca nada de lo anterior. */
+(function(){
+S.nbaPids=null;S.nbaPidsL=0;
+function loadNbaPids(){if(S.nbaPidsL)return;S.nbaPidsL=1;get("https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?limit=500&sort=offensive.avgPoints:desc&season="+nbaSeason(),function(ok,o){try{if(!ok){S.nbaPidsL=0;return}var j=JSON.parse(o),m={};j.athletes.forEach(function(a){var t=a.athlete.teamId;if(a.athlete.shortName)m[t+"|"+a.athlete.shortName]=a.athlete.id;if(a.athlete.displayName)m[t+"|"+a.athlete.displayName]=a.athlete.id});S.nbaPids=m}catch(x){S.nbaPidsL=0}if(S.selK=="nba"&&S.dtab=="jug")render()})}
+S.nbaGL={};
+function loadNbaGL(tid,players){loadNbaPids();if(!S.nbaPids)return;var pend=[];
+ players.forEach(function(p){var id=S.nbaPids[tid+"|"+p.n];if(!id)return;if(S.nbaGL[id])return;S.nbaGL[id]={l:1};pend.push(id)});
+ pend.forEach(function(id){get("https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/"+id+"/gamelog",function(ok,o){try{if(!ok){delete S.nbaGL[id];return}
+  var j=JSON.parse(o),idx={};(j.names||[]).forEach(function(n,i){idx[n]=i});
+  var gm={},st=(j.seasonTypes||[])[0];(st&&st.categories||[]).forEach(function(c){(c.events||[]).forEach(function(ev){gm[ev.eventId]=ev.stats})});
+  var L=Object.keys(gm).map(function(k){var meta=j.events&&j.events[k];var s=gm[k];function num(n){var v=parseFloat(s[idx[n]]);return isNaN(v)?null:v}
+   return {d:meta&&meta.gameDate,pts:num("points"),reb:num("totalRebounds"),ast:num("assists"),min:num("minutes")}}).filter(function(g){return g.d&&g.pts!=null});
+  L.sort(function(a,b){return a.d<b.d?1:-1});
+  S.nbaGL[id]={g:L}}catch(e){delete S.nbaGL[id]}
+  if(S.selK=="nba"&&S.dtab=="jug")render()})})}
+function propOf(g){if(!g||g.length<6)return null;g=g.slice(0,10);var n=g.length;var best=null;
+ [["pts","pts"],["reb","reb"],["ast","ast"]].forEach(function(s){
+  var vs=g.map(function(x){return x[s[0]]}).sort(function(a,b){return a-b});
+  var mean=vs.reduce(function(a,b){return a+b},0)/n;
+  var line=null,hits=0;
+  for(var i=0;i<n;i++){var L2=Math.floor(vs[i])-0.5;var hh=vs.filter(function(v){return v>L2}).length;if(hh/n>=0.7&&(line==null||L2>line)){line=L2;hits=hh}}
+  if(line!=null&&line>=0.5&&line>=mean*0.55){var cand={lab:s[1],line:line,hits:hits,n:n};if(!best||cand.hits>best.hits||(cand.hits==best.hits&&cand.line>best.line))best=cand}});
+ return best}
+var priorNbaPl43=nbaPl;
+nbaPl=function(I){var h=priorNbaPl43(I);try{
+ if(S.nbaPok){
+  var tops=[];
+  [I.aw,I.hm].forEach(function(x){var L=(S.nbaP[x.team.id]||[]).filter(function(p){return p.v.gamesPlayed>=3&&p.v.avgMinutes>=10}).sort(function(a,b){return b.v.avgPoints-a.v.avgPoints}).slice(0,4);tops.push({t:x,ps:L});loadNbaGL(x.team.id,L)});
+  var rows=[],loading=!S.nbaPids;
+  tops.forEach(function(T){T.ps.forEach(function(p){var id=S.nbaPids&&S.nbaPids[T.t.team.id+"|"+p.n];var gl=id&&S.nbaGL[id];if(!gl){loading=true;return}if(gl.l||!gl.g){loading=true;return}var pr=propOf(gl.g);if(pr)rows.push({t:T.t.team.abbreviation,n:p.n,pr:pr})})});
+  rows.sort(function(a,b){return b.pr.hits-a.pr.hits});
+  var c='<div class="card"><b style="font-size:13px">🎯 Props de jugador (últimos 10 partidos)</b>';
+  if(!rows.length)c+='<div class="note">'+(loading?"Cargando registros partido a partido…":"Sin props claros: pedimos al menos 7 de 10 aciertos y 6 partidos jugados.")+'</div>';
+  rows.slice(0,6).forEach(function(r){var col=r.pr.hits>=9?'#3ddc5a':(r.pr.hits>=8?'var(--lime)':'#f0a12a');
+   c+='<div class="leg"><span>'+esc(r.n)+' <span class="note" style="margin:0">'+esc(r.t)+'</span><br><span style="font-size:12px">Más de '+String(r.pr.line).replace(".",",")+' '+r.pr.lab+'</span></span><b style="color:'+col+'">'+r.pr.hits+'/'+r.pr.n+'</b></div>'});
+  c+='<div class="note">Cuántos de los últimos 10 partidos (mínimo 6) cumplieron la línea, con datos reales partido a partido de ESPN. Que una línea se haya cumplido 8 de 10 no la hace segura.</div></div>';
+  var i=h.indexOf('<div class="lgh">');if(i>=0)h=h.slice(0,i)+c+h.slice(i);else h+=c;
+ }}catch(x){}
+ return h};
+S.nbaTb=null;S.nbaTbL=0;
+function loadNbaTb(){if(S.nbaTbL)return;S.nbaTbL=1;get("https://site.api.espn.com/apis/v2/sports/basketball/nba/standings",function(ok,o){try{if(!ok){S.nbaTbL=0;return}var j=JSON.parse(o),conf=[];
+ (j.children||[]).forEach(function(c){var rows=[];((c.standings&&c.standings.entries)||[]).forEach(function(en){var v={};en.stats.forEach(function(s){v[s.name]=s.displayValue!=null?s.displayValue:s.value});rows.push({n:en.team.displayName,a:en.team.abbreviation,lg:en.team.logos&&en.team.logos[0]&&en.team.logos[0].href,w:v.wins,l:v.losses,pct:v.winPercent,strk:v.streak,seed:parseInt(v.playoffSeed)||99})});
+ rows.sort(function(x,y){return x.seed-y.seed});conf.push({n:c.abbreviation||c.name||"",rows:rows})});
+ S.nbaTb=conf}catch(x){S.nbaTbL=0}if(S.tab=="nba")render()})}
+function nbaClasV(){loadNbaTb();var h='<div class="sec">Clasificación NBA</div>';
+ if(!S.nbaTb)return h+'<div class="empty">Cargando clasificación…</div>';
+ S.nbaTb.forEach(function(c){h+='<div class="lgh">'+esc(String(c.n).toUpperCase())+'</div><div class="card">';
+  c.rows.forEach(function(r,i){var cls=i<6?'var(--lime)':(i<10?'#f0a12a':'var(--mut)');
+   h+='<div class="leg"><span><b style="color:'+cls+'">'+(i+1)+'</b> '+flg(r.lg,18)+' '+esc(r.n)+'</span><span><b>'+r.w+'-'+r.l+'</b> <span class="note" style="margin:0">'+esc(String(r.pct||""))+(r.strk?' · '+esc(String(r.strk)):"")+'</span></span></div>'});
+  h+='</div>'});
+ return h+'<div class="note">Datos de ESPN. Verde: playoff directo (1-6); naranja: play-in (7-10).</div>'}
+function nbaPicksLoad(){try{return JSON.parse(localStorage.getItem('nbaPicks43')||'{}')}catch(x){return {}}}
+function nbaPicksSave(m){try{localStorage.setItem('nbaPicks43',JSON.stringify(m))}catch(x){}}
+function gradeFromEvents(m,evs){var ch=0;evs.forEach(function(e){var pk=m[e.id];if(pk&&pk.hit==null&&e.status&&e.status.type&&(e.status.type.state=="post"||e.status.type.completed)){var t=e.competitions[0].competitors,hm=t.filter(function(x){return x.homeAway=="home"})[0],aw=t.filter(function(x){return x.homeAway=="away"})[0],hs=parseInt(hm.score),as=parseInt(aw.score);if(!isNaN(hs)&&!isNaN(as)&&hs!=as){pk.hit=(pk.t==hm.team.abbreviation)==(hs>as)?1:0;ch=1}}});return ch}
+function nbaPicksSync(g){var m=nbaPicksLoad(),ch=0,today=ymd(new Date());
+ g.forEach(function(e){var I=S.nbaIdx&&S.nbaIdx[e.id];if(!I)return;
+  if(I.st.state=="pre"&&I.ph!=null&&!m[e.id]){var hv=I.ph>=I.pa;m[e.id]={d:S.day,t:hv?I.hm.team.abbreviation:I.aw.team.abbreviation,p:Math.round((hv?I.ph:I.pa)*100),src:I.src};ch=1}});
+ ch=gradeFromEvents(m,g)||ch;
+ if(ch)nbaPicksSave(m);
+ if(!S.nbaPkG){S.nbaPkG=1;var ds={};Object.keys(m).forEach(function(k){if(m[k].hit==null&&m[k].d<today)ds[m[k].d]=1});
+  Object.keys(ds).slice(0,4).forEach(function(d){var pv=ymd(new Date(new Date(d+"T12:00:00").getTime()-864e5));[pv,d].forEach(function(dd){get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+dd.replace(/-/g,""),function(ok,o){try{if(!ok)return;var mm=nbaPicksLoad();if(gradeFromEvents(mm,JSON.parse(o).events||[])){nbaPicksSave(mm);if(S.tab=="nba")render()}}catch(x){}})})})}}
+function nbaPicksCard(){var m=nbaPicksLoad(),ks=Object.keys(m).filter(function(k){return m[k].hit!=null});if(!ks.length)return "";
+ ks.sort(function(a,b){return m[a].d<m[b].d?1:-1});var h=0;ks.forEach(function(k){h+=m[k].hit});
+ var last=ks.slice(0,10).map(function(k){return m[k].hit?'✅':'❌'}).join('');
+ return '<div class="card"><b style="font-size:13px">📋 Aciertos de los picks de ganador NBA</b><div class="row" style="margin-top:6px"><div><div class="note">Acertados</div><b>'+h+'/'+ks.length+' ('+Math.round(h/ks.length*100)+'%)</b></div><div style="text-align:right"><div class="note">Últimos</div><b style="font-size:13px">'+last+'</b></div></div><div class="note" style="margin-top:6px">La app guarda el pick de ganador que muestra antes de cada partido y lo califica sola al acabar. Solo cuenta partidos vistos por la app en este aparato. El historial de fútbol sigue en la pestaña Historial.</div></div>'}
+var priorNbaV43b=nbaV;
+nbaV=function(){if(S.bk=="cla")return '<div class="mch"><span class="mc" data-bk="nba">‹ Partidos</span><span class="mc on">Clasificación</span></div>'+nbaClasV();var h=priorNbaV43b();if(S.bk=="el")return h;
+ try{
+  if(S.bk=="nba"){var ent='<div class="card" style="cursor:pointer" data-bk="cla"><b style="font-size:13px">🏆 Clasificación NBA</b> <span class="note" style="margin:0">Este y Oeste, al día</span></div>';var ei=h.indexOf('<div class="note">');if(ei>=0)h=h.slice(0,ei)+ent+h.slice(ei);else h=ent+h}
+  var g=S.nba[S.day];if(g&&g.length)nbaPicksSync(g);
+  var card=nbaPicksCard();
+  if(card){var mk='<div class="lgh">NBA</div>';var i=h.indexOf(mk);if(i>=0)h=h.slice(0,i)+card+h.slice(i)}
+ }catch(x){}
+ return h};
+})();
 </script>
 
 </body></html>
