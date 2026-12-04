@@ -2075,4 +2075,109 @@ try{if(location.hash.indexOf("#eur")==0){S.tab="eur47";try{localStorage.tab="eur
 render()})();
 </script>
 
+<style>
+.lad47{display:flex;gap:6px;margin:10px 0 4px}
+.lad47 .rg{flex:1;background:var(--card2);border:1px solid #322813;border-radius:10px;padding:8px 4px;text-align:center}
+.lad47 .rg .n{font-size:15px;font-weight:800;color:var(--tx)}
+.lad47 .rg .s{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+.lad47 .rg.done{border-color:rgba(61,220,90,.55);background:rgba(61,220,90,.08)}
+.lad47 .rg.done .n{color:#3ddc5a}
+.lad47 .rg.now{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime) inset}
+.lad47 .rg.todo{opacity:.55}
+</style>
+<script>
+/* v48: pestaña Reto (simulador sin dinero real). Aditivo. */
+(function(){
+var K='reto48',STEPS=4,MAXB=4;
+function ld(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}
+function sv(r){try{localStorage.setItem(K,JSON.stringify(r))}catch(e){}}
+function eur(n){return (n<0?'−':'')+Math.abs(Math.round(n*100)/100).toFixed(2).replace('.',',').replace(',00','')+' €'}
+function fo(p){return (100/p).toFixed(2).replace('.',',')}
+function tier(e){var n=String(e.league_name||'');
+ if(/champions league|libertadores|uefa champions/i.test(n))return 3;
+ if(/europa|conference|sudamericana|la ?liga|primera divisi|premier league|serie a|bundesliga|ligue 1|copa del rey|fa cup|coppa|dfb/i.test(n)&&!/women|femen|u-?\d\d|sub|2\b|segunda|championship|serie b|2\. /i.test(n))return 2;
+ if(/eredivisie|primeira|liga mx|mls|brasil|argentin|super lig|pro league|scottish premiership/i.test(n))return 1;return 0}
+function legs(p){var e=p.event,m=p.markets,r=m.match_result,o=m.over_under,b=m.btts,L=[];
+ function add(n,pp,k){if(typeof pp=='number'&&isFinite(pp)&&pp>0&&pp<100)L.push({n:n,p:pp,k:k})}
+ add(e.home_team+' gana',r.prob_home,'h');add(e.away_team+' gana',r.prob_away,'a');
+ add(e.home_team+' o empate',r.prob_home+r.prob_draw,'h1x');add('Empate o '+e.away_team,r.prob_draw+r.prob_away,'hx2');
+ if(o){add('Más de 1,5 goles',o.prob_over_15,'o15');add('Menos de 3,5 goles',100-o.prob_over_35,'u35')}
+ if(b){add('Ambos marcan: Sí',b.prob_yes,'by')}
+ return L}
+function cands(){var now=Date.now(),end=now+30*3600e3,out=[];
+ (S.preds||[]).forEach(function(p){var e=p.event,t=new Date(e.event_date).getTime(),m=p.markets;
+  if(!(t>now+30*60000&&t<end)||(e.status&&e.status!='notstarted')||!m||!m.match_result)return;
+  var ti=tier(e);if(ti<1)return;
+  if(!(m.over_under&&m.btts&&m.corners))return;/* datos sólidos: modelo completo disponible */
+  legs(p).forEach(function(l){out.push({eid:e.id,n:l.n,p:l.p,k:l.k,h:e.home_team,a:e.away_team,d:e.event_date,lg:e.league_name||'',ti:ti})})});
+ return out}
+function pickA(C){var x=C.filter(function(c){return c.p>=45&&c.p<=64});
+ x.sort(function(a,b){return b.ti-a.ti||b.p-a.p});return x[0]||null}
+function pickB(C){var x=C.filter(function(c){return c.p>=66&&c.p<=88}),best=null;
+ function sc(L){var pj=L.reduce(function(s,c){return s*c.p/100},1)*100;return {L:L,pj:pj,d:Math.abs(pj-50)-L.reduce(function(s,c){return s+c.ti},0)*.5}}
+ for(var i=0;i<x.length;i++)for(var j=i+1;j<x.length;j++){if(x[i].eid==x[j].eid)continue;
+  var s=sc([x[i],x[j]]);if(s.pj>=40&&s.pj<=56&&(!best||s.d<best.d))best=s;
+  for(var k=j+1;k<x.length;k++){if(x[k].eid==x[i].eid||x[k].eid==x[j].eid)continue;var s3=sc([x[i],x[j],x[k]]);if(s3.pj>=40&&s3.pj<=56&&(!best||s3.d<best.d))best=s3}}
+ return best}
+function legRes(c){var x=S.log&&S.log[c.eid];if(!x||!x.R)return null;if(x.R=='v')return 'v';var h=x.R[0],a=x.R[1];
+ switch(c.k){case 'h':return h>a;case 'a':return a>h;case 'h1x':return h>=a;case 'hx2':return a>=h;case 'o15':return h+a>1;case 'u35':return h+a<4;case 'by':return h>0&&a>0}return null}
+function curRes(r){var c=r.cur;if(!c)return null;var all=1,rs=c.legs.map(legRes);
+ for(var i=0;i<rs.length;i++){if(rs[i]===false)return 'L';if(rs[i]==='v')return 'V';if(rs[i]!==true)all=0}return all?'W':null}
+function resolve(r,res){var c=r.cur,st=r.base*Math.pow(2,r.step);
+ if(res=='V'){r.cur=null;return}
+ var odds=100/c.pj;
+ c.stake=st;c.res=res;c.odds=Math.round(odds*100)/100;c.pl=res=='W'?Math.round(st*(odds-1)*100)/100:-st;
+ r.moves.push(c);r.pl+=c.pl;r.cur=null;
+ if(res=='W'){r.step++;r.streak++;r.best=Math.max(r.best,r.streak);
+  if(r.step>=STEPS){r.hist.push({n:r.n,ok:1,base:r.base,broken:r.broken,pl:r.pl,best:r.streak});r.done++;nextReto(r)}}
+ else{r.step=0;r.streak=0;r.broken++;if(r.broken>=MAXB){r.hist.push({n:r.n,ok:0,base:r.base,broken:r.broken,pl:r.pl,best:r.best});r.fail++;nextReto(r)}}}
+function nextReto(r){r.n++;r.step=0;r.streak=0;r.broken=0;r.pl=0;r.best=0;r.moves=[]}
+function auto(){var r=ld();if(!r||!r.cur)return;var x=curRes(r);if(x){resolve(r,x);sv(r)}}
+function V(){auto();setTimeout(function(){try{if(typeof settleRun=='function')settleRun()}catch(e){}},80);
+ var r=ld(),h='<div class="sec">Reto</div>';
+ if(!r){h+='<div class="card hot33"><div class="lg"><span>Reto n.º 1</span><span>sin dinero real</span></div><div class="kl" style="margin-top:4px">El reto</div><div class="note">Empiezas con una apuesta base. Cada acierto dobla la siguiente y 4 seguidos completan el reto: con 10 € son 10, 20, 40 y 80. Un fallo rompe la racha y vuelves a la base; 4 rachas rotas terminan el reto. La app te propone en cada paso un partido decisivo (de una competición importante, con el modelo completo y datos sólidos) o una combinada de 2 o 3 partidos, a cuota ~2,00, y te enseña la probabilidad real. Ninguna apuesta es segura. Es un simulador: aquí no hay dinero real y todo se guarda solo en este dispositivo.</div><div class="row" style="gap:8px;margin-top:8px"><input id="r48base" type="number" inputmode="decimal" value="10" placeholder="Apuesta base (€)" style="flex:1;background:var(--card2);border:1px solid #3a2e15;border-radius:10px;color:var(--tx);padding:9px;font-size:15px"><a class="btn" style="margin:0" data-r48="start">Empezar reto</a></div></div>';
+  return h+note()}
+ var st=r.base*Math.pow(2,r.step),lad='';
+ for(var i=0;i<STEPS;i++){var s=r.base*Math.pow(2,i),cl=i<r.step?'done':(i==r.step?'now':'todo');lad+='<div class="rg '+cl+'"><div class="n">'+eur(s)+'</div><div class="s">'+(i<r.step?'ganado ✓':(i==r.step?'ahora':'paso '+(i+1)))+'</div></div>'}
+ h+='<div class="card hot33"><div class="lg"><span>Reto n.º '+r.n+' en curso</span><span>rachas rotas '+r.broken+' de '+MAXB+'</span></div><div class="big" style="margin-top:6px">Paso '+(r.step+1)+' de '+STEPS+' · juegas '+eur(st)+'</div><div class="lad47">'+lad+'</div><div class="sub33">Cada acierto dobla la siguiente apuesta. 4 aciertos seguidos completan el reto; un fallo vuelve a '+eur(r.base)+'. Beneficio virtual de este reto: '+eur(r.pl)+'.</div></div>';
+ if(r.cur){var c=r.cur;h+='<div class="sec">Tu apuesta del paso '+(r.step+1)+'</div><div class="card"><div class="lg"><span>'+(c.legs.length>1?'Combinada de '+c.legs.length:'Un partido')+' · probabilidad '+Math.round(c.pj)+'%</span><span>cuota justa '+fo(c.pj)+'</span></div>';
+  c.legs.forEach(function(l){var rs=legRes(l);h+='<div class="leg"><span>'+(rs===true?'✓ ':rs===false?'✗ ':'')+esc(l.n)+'<div class="sub33">'+esc(l.h)+' – '+esc(l.a)+' · '+esc(l.lg)+' · '+hhmm(l.d)+'</div></span><b>'+Math.round(l.p)+'%</b></div>'});
+  h+='<div class="sub33" style="margin-top:6px">Juegas '+eur(st)+'. Si aciertas, la siguiente es de '+eur(st*2)+'. Se marca sola cuando terminan los partidos; si tarda, márcala tú.</div><div class="row" style="gap:8px;margin-top:8px"><a class="btn" style="margin:0;flex:1;text-align:center" data-r48="W">✓ Acertada</a><a class="btn" style="margin:0;flex:1;text-align:center;background:var(--card2);color:var(--tx)" data-r48="L">✗ Fallada</a></div><div class="row" style="gap:8px;margin-top:8px"><a class="bk33m" style="color:var(--mut)" data-r48="drop">Descartar y elegir otra</a></div></div>'}
+ else{var C=cands(),A=pickA(C),B=pickB(C);
+  h+='<div class="sec">Apuesta de hoy del reto</div>';
+  if(!A&&!B)h+='<div class="card"><div class="note">Ahora mismo no hay ningún partido que cumpla las condiciones (competición importante, modelo completo y probabilidad adecuada en las próximas 30 horas). La app no se inventa uno: vuelve más tarde.</div></div>';
+  if(A){h+='<div class="card"><div class="lg"><span>Opción A · un partido decisivo</span><span>cuota justa '+fo(A.p)+'</span></div><div class="row" style="margin-top:6px"><div><b style="font-size:16px">'+esc(A.n)+'</b><div class="sub33">'+esc(A.h)+' – '+esc(A.a)+' · '+esc(A.lg)+' · '+hhmm(A.d)+' · modelo '+Math.round(A.p)+'%</div></div></div><div class="note" style="margin-top:8px">Competición importante, modelo completo disponible (goles, ambos marcan, córners) y la selección más probable con cuota justa entre 1,55 y 2,20.</div><div class="row" style="margin-top:8px"><a class="btn" style="margin:0;flex:1;text-align:center" data-r48="pa">Elegir A</a></div></div>'}
+  if(B){h+='<div class="card"><div class="lg"><span>Opción B · combinada de '+B.L.length+'</span><span>cuota justa '+fo(B.pj)+'</span></div>';
+   B.L.forEach(function(l){h+='<div class="leg"><span>'+esc(l.n)+'<div class="sub33">'+esc(l.h)+' – '+esc(l.a)+' · '+hhmm(l.d)+'</div></span><b>'+Math.round(l.p)+'%</b></div>'});
+   h+='<div class="sub33" style="margin-top:6px">Probabilidad conjunta del modelo: '+Math.round(B.pj)+'% (se multiplican las de cada partido, por eso baja). Cuantos más partidos, menos probable.</div><div class="row" style="margin-top:8px"><a class="btn" style="margin:0;flex:1;text-align:center" data-r48="pb">Elegir B</a></div></div>';window.R48={A:A,B:B}}
+  else window.R48={A:A,B:null};
+  h+='<div class="card"><div class="note">Ninguna apuesta es segura, ni sola ni combinada.</div></div>'}
+ var tot=r.done+r.fail;
+ h+='<div class="kg"><div class="kc"><div class="kl">Retos completados</div><div class="kv" style="color:#3ddc5a">'+r.done+' de '+tot+'</div><div class="kb"><i style="width:'+(tot?Math.round(100*r.done/tot):0)+'%;background:#3ddc5a"></i></div><div class="km">'+r.fail+' fallados</div></div><div class="kc"><div class="kl">Racha actual</div><div class="kv" style="color:var(--lime)">'+r.streak+' de '+STEPS+'</div><div class="kb"><i style="width:'+(r.streak/STEPS*100)+'%;background:linear-gradient(90deg,#ffd66b,#f2c14e)"></i></div><div class="km">mejor racha: '+Math.max(r.best,0)+'</div></div></div>';
+ if(r.moves.length||r.hist.length){h+='<div class="card"><div class="lg"><span>Historial</span></div>';
+  r.moves.slice().reverse().forEach(function(m){h+='<div class="leg"><span>'+(m.res=='W'?'✓':'✗')+' '+esc(m.legs.map(function(l){return l.n}).join(' + '))+' · '+eur(m.stake)+'</span><b style="color:'+(m.pl>=0?'#3ddc5a':'#ff5d52')+'">'+(m.pl>=0?'+':'')+eur(m.pl)+'</b></div>'});
+  r.hist.slice().reverse().forEach(function(x){h+='<div class="leg"><span>'+(x.ok?'✓':'✗')+' Reto n.º '+x.n+' · base '+eur(x.base)+' · '+x.broken+' rachas rotas</span><b style="color:'+(x.pl>=0?'#3ddc5a':'#ff5d52')+'">'+(x.pl>=0?'+':'')+eur(x.pl)+'</b></div>'});
+  h+='<div class="row" style="margin-top:8px"><a class="bk33m" style="color:var(--mut)" data-r48="reset">Borrar el reto y empezar de cero</a></div></div>'}
+ return h+note()}
+function note(){return '<div class="card"><div class="note">Ojo: ninguna apuesta es segura. Acertar 4 seguidas a cuota ~2,00 pasa unas 6 de cada 100 veces. El reto no mejora los pronósticos, solo ordena el riesgo. Las probabilidades son estimaciones propias, no cuotas de casas. Aquí no hay dinero real: todo se guarda solo en este dispositivo.</div></div>'}
+function mk(c){return {legs:c.L||[c],pj:c.pj||c.p,id:'r'+Date.now()}}
+document.addEventListener('click',function(ev){var t=ev.target.closest('[data-r48]');if(!t)return;ev.preventDefault();var a=t.dataset.r48,r=ld();
+ if(a=='start'){var v=parseFloat(String(document.getElementById('r48base').value).replace(',','.'));if(!v||v<=0)return;sv({base:v,n:1,step:0,streak:0,best:0,broken:0,pl:0,done:0,fail:0,moves:[],hist:[],cur:null});render();return}
+ if(!r)return;
+ if(a=='reset'){if(confirm('¿Borrar el reto y empezar de cero?')){try{localStorage.removeItem(K)}catch(e){}render()}return}
+ if(a=='pa'&&window.R48&&window.R48.A){r.cur=mk(window.R48.A)}
+ else if(a=='pb'&&window.R48&&window.R48.B){r.cur=mk(window.R48.B)}
+ else if(a=='drop'){r.cur=null}
+ else if((a=='W'||a=='L')&&r.cur){resolve(r,a)}
+ sv(r);render()});
+try{var nav=document.getElementById('nav');if(nav&&!nav.querySelector('[data-t="reto48"]')){var nd=document.createElement('div');nd.dataset.t='reto48';nd.textContent='Reto';var bk=nav.querySelector('[data-t="bk33"]');if(bk&&bk.nextSibling)nav.insertBefore(nd,bk.nextSibling);else nav.appendChild(nd)}}catch(e){}
+var prior48=render;
+render=function(){if(S.tab!='reto48')return prior48();
+ document.getElementById('days').style.display='none';
+ document.querySelectorAll('#nav div').forEach(function(x){x.className=x.dataset.t=='reto48'?'on':''});
+ document.getElementById('main').innerHTML=V();
+ var on=document.querySelector('#nav div.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})};
+try{if(location.hash=='#reto'){S.tab='reto48';try{localStorage.tab='reto48'}catch(e){}}}catch(e){}
+})();
+</script>
 </body></html>
