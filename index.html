@@ -1296,7 +1296,7 @@ render();
 <script>
 /* pestaña América (aditivo): todas las ligas de América con partidos esta semana, agrupadas por día y liga, aunque no estén activadas en Mis ligas. Misma ficha que el resto de partidos (data-o -> openMatch). No toca nada anterior. */
 (function(){
-var AME_R=/libertadores|sudamericana|brasileir|brasil|argentin|colombia|categor[ií]a primera|chile|per[uú]|ecuador|ligapro|uruguay|paraguay|venezuela|bolivia|mexic|liga mx|\bmls\b|\bnwsl\b|concacaf|costa rica|honduras|panam[aá]|jamaica|canad[aá]|usl|liga de primera|\bliga 1\b/i;
+var AME_R=/libertadores|sudamericana|brasileir|brasil|argentin|colombia|categor[ií]a primera|chile|per[uú]|ecuador|ligapro|uruguay|paraguay|venezuela|bolivia|mexic|liga mx|\bmls\b|\bnwsl\b|concacaf|costa rica|honduras|panam[aá]|jamaica|canad[aá]|usl|liga profesional|liga de primera|\bliga 1\b/i;
 function isAme(n){return !!n&&AME_R.test(n)}
 try{var nav0=document.getElementById('nav');if(nav0&&!nav0.querySelector('[data-t="amer"]')){var nd=document.createElement('div');nd.dataset.t='amer';nd.textContent='América';var par=nav0.querySelector('[data-t="par"]');if(par&&par.nextSibling)nav0.insertBefore(nd,par.nextSibling);else nav0.appendChild(nd)}}catch(e){}
 var priorAmer=render;
@@ -1392,12 +1392,12 @@ document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.targe
 <script>
 /* América + ESPN (aditivo): ligas de América que la fuente BSD no cubre (Liga MX, Uruguay, Bolivia, Argentina Nacional B...). Datos de ESPN: calendario, forma, tabla y cuotas de mercado cuando existen; si no hay cuotas, estimación propia con goles de la tabla (marcada como estimación). No toca nada anterior. */
 (function(){
-var SL=[["mex.1","Liga MX"],["uru.1","Uruguay Primera División"],["bol.1","Bolivia Primera División"],["arg.2","Argentina Primera Nacional (B)"],["jam.1","Jamaica Premier League"],["ven.1","Venezuela Primera División"],["chi.2","Chile Primera B"],["concacaf.champions","CONCACAF Champions"],["conmebol.libertadores","Copa Libertadores"],["conmebol.sudamericana","Copa Sudamericana"]];
+var SL=[["mex.1","Liga MX"],["uru.1","Uruguay Primera División"],["bol.1","Bolivia Primera División"],["arg.2","Argentina Primera Nacional (B)"],["jam.1","Jamaica Premier League"],["ven.1","Venezuela Primera División"],["chi.2","Chile Primera B"],["concacaf.champions","CONCACAF Champions"],["conmebol.libertadores","Copa Libertadores"],["conmebol.sudamericana","Copa Sudamericana"],["par.1","Paraguay Primera División"],["crc.1","Costa Rica Primera División"],["hon.1","Honduras Liga Nacional"]];
 var EX={sc:{},st:{},open:{},by:{},dt:'gen'};window.__EX=EX;
 function dstr(k,off){var p=k.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]+off);return d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)}
 function loadEx(day){var key=day;if(EX.sc[key])return;EX.sc[key]={n:0,ev:[]};
  SL.forEach(function(L){
-  [-1,0,1].forEach(function(o){EX.sc[key].n++;get("https://site.api.espn.com/apis/site/v2/sports/soccer/"+L[0]+"/scoreboard?dates="+dstr(day,o),function(ok,t){try{if(ok)JSON.parse(t).events.forEach(function(e){e.__lg=L[1];e.__sl=L[0];EX.sc[key].ev.push(e);EX.by[e.id]=e})}catch(x){}EX.sc[key].n--;if(!EX.sc[key].n&&S.tab=="amer"&&!S.sel)render()})});
+  [-1,0,1].forEach(function(o){EX.sc[key].n++;get("https://site.api.espn.com/apis/site/v2/sports/soccer/"+L[0]+"/scoreboard?dates="+dstr(day,o),function(ok,t){try{if(ok)JSON.parse(t).events.forEach(function(e){if(/TBD/i.test(String(e.name||"")+String(e.shortName||"")))return;e.__lg=L[1];e.__sl=L[0];EX.sc[key].ev.push(e);EX.by[e.id]=e})}catch(x){}EX.sc[key].n--;if(!EX.sc[key].n&&S.tab=="amer"&&!S.sel)render()})});
   if(!EX.st[L[0]]){EX.st[L[0]]={};get("https://site.api.espn.com/apis/v2/sports/soccer/"+L[0]+"/standings",function(ok,t){try{if(ok){var m={},tg=0,tp=0;JSON.parse(t).children.forEach(function(c,ci){((c.standings||{}).entries||[]).forEach(function(en){var s={};en.stats.forEach(function(x){s[x.name]=x.value});if(!m[en.team.id]&&s.gamesPlayed>0){m[en.team.id]=s;if(ci==0){tg+=s.pointsFor;tp+=s.gamesPlayed}}})});m.__lg=tp?tg/tp:1.3;EX.st[L[0]]=m;if(S.tab=="amer"&&!S.sel)render()}}catch(x){}})}
  })}
 function ml(v){v=parseFloat(v);if(!v)return null;return v>0?100/(v+100):-v/(-v+100)}
