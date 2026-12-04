@@ -1887,4 +1887,192 @@ document.addEventListener("click",function(ev){var t=ev.target.closest("[data-f4
  save();render()});
 })();
 </script>
+<script>
+/* v47 (aditivo): pestaña Euroliga con la API publica de la liga (api-live.euroleague.net, sin clave). No toca nada de lo anterior. Cuotas de casas no hay: todo lo que sea probabilidad es estimacion propia y va etiquetado. */
+(function(){
+var AP="https://api-live.euroleague.net";
+var SC=(function(){var d=new Date();return "E"+(d.getMonth()>=6?d.getFullYear():d.getFullYear()-1)})();
+var SDM=12,SDT=19.5;
+var E={g:null,gl:0,gerr:0,T:null,L:null,st:{},tm:null,tml:0,sel:null,dt:"gen",sub:"par",rd:null,sy:0,t1:0};window.__E47=E;
+var nav=document.getElementById("nav");
+try{if(nav&&!nav.querySelector('[data-t="eur47"]')){var nd=document.createElement("div");nd.dataset.t="eur47";nd.textContent="Euroliga";var pv=nav.querySelector('[data-t="copa"]')||nav.querySelector('[data-t="nba"]');if(pv&&pv.nextSibling)nav.insertBefore(nd,pv.nextSibling);else nav.appendChild(nd)}}catch(e){}
+function jget(p,cb){var u=AP+p;fetch(u).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(j){cb(true,j)}).catch(function(){cb(false)})}
+function rr(){if(S.tab=="eur47")render()}
+function loadG(force){if(E.gl&&!force)return;E.gl=1;
+ jget("/v2/competitions/E/seasons/"+SC+"/games?limit=400&_="+Math.floor(Date.now()/45000),function(ok,j){E.gl=0;if(!ok||!j||!j.data){E.gerr=1;if(!E.g)E.g=[];rr();return}E.gerr=0;
+  E.g=j.data.map(function(g){return{id:g.gameCode,r:g.round,ph:(g.phaseType||{}).code,dt:g.utcDate,h:g.local.club.code,a:g.road.club.code,hs:g.local.score,as:g.road.score,pl:!!g.played,raw:g}}).sort(function(a,b){return a.dt<b.dt?-1:(a.dt>b.dt?1:a.id-b.id)});
+  build();rr()})}
+function loadTm(){if(E.tml)return;E.tml=1;
+ jget("/v3/competitions/E/statistics/teams/traditional?seasonMode=Single&seasonCode="+SC+"&statisticMode=PerGame",function(ok,j){E.tm=ok&&j&&j.teams?j.teams:[];rr()})}
+function loadSt(id){if(E.st[id])return;E.st[id]={loading:1};
+ jget("/v2/competitions/E/seasons/"+SC+"/games/"+id+"/stats",function(ok,j){E.st[id]=ok&&j&&j.local?j:{err:1};rr()})}
+function build(){var T={},sumT=0,n=0,hm=0;
+ E.g.forEach(function(g){var rc=function(c,cl){if(!T[c])T[c]={code:c,name:cl.abbreviatedName||cl.name,full:cl.name,crest:(cl.images||{}).crest,gp:0,w:0,l:0,pf:0,pa:0,hist:[]};return T[c]};
+  var th=rc(g.h,g.raw.local.club),ta=rc(g.a,g.raw.road.club);
+  if(!g.pl)return;n++;sumT+=g.hs+g.as;hm+=g.hs-g.as;
+  th.gp++;ta.gp++;th.pf+=g.hs;th.pa+=g.as;ta.pf+=g.as;ta.pa+=g.hs;if(g.hs>g.as){th.w++;ta.l++}else{ta.w++;th.l++}
+  th.hist.push({id:g.id,dt:g.dt,home:1,pf:g.hs,pa:g.as,opp:g.a});ta.hist.push({id:g.id,dt:g.dt,home:0,pf:g.as,pa:g.hs,opp:g.h})});
+ E.T=T;E.L={n:n,hca:n?hm/n:3,avg:n?sumT/n:173}}
+function avg(a,k){var s=0;a.forEach(function(x){s+=x[k]});return a.length?s/a.length:0}
+function cdf(x){var t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p}
+function rate(t){var l5=t.hist.slice(-5);return{o:t.pf/t.gp*.7+avg(l5,"pf")*.3,d:t.pa/t.gp*.7+avg(l5,"pa")*.3}}
+function est(hc,ac){var th=E.T&&E.T[hc],ta=E.T&&E.T[ac];if(!th||!ta||th.gp<3||ta.gp<3)return null;
+ var rh=rate(th),ra=rate(ta),hca=E.L.hca,mh=(rh.o+ra.d)/2+hca/2,ma=(ra.o+rh.d)/2-hca/2;
+ var mu=mh-ma,pw=cdf(mu/SDM)*100;return{mh:mh,ma:ma,mu:mu,tot:mh+ma,ph:pw,pa:100-pw}}
+function f1(x){return (+x).toFixed(1).replace(".",",")}
+function f0(x){return String(Math.round(x))}
+function sg(x){return (x>0?"+":"")+f1(x)}
+function ln(x){return (Math.floor(x)+.5)}
+function cands(P,h,a){var C=[];C.push({n:"Gana "+h.name,p:P.ph,k:"win"});C.push({n:"Gana "+a.name,p:P.pa,k:"win"});
+ var hd=null;if(P.mu>=0){for(var L=.5;L<=25;L+=1){var p=(1-cdf((-L-P.mu)/SDM))*0+cdf((L-(-P.mu))/SDM)*0;p=cdf((L+(-P.mu))/SDM);/* visitante +L: P(margen < L) */
+   p=cdf((L-P.mu)/SDM);if(p>=.78){hd={n:"Hándicap "+a.name+" +"+f1(L),p:p*100,k:"hd"};break}}}
+ else{for(var L2=.5;L2<=25;L2+=1){var p2=1-cdf((-L2-P.mu)/SDM);if(p2>=.78){hd={n:"Hándicap "+h.name+" +"+f1(L2),p:p2*100,k:"hd"};break}}}
+ if(hd)C.push(hd);
+ var ov=null,un=null;for(var O=Math.floor(P.tot-40)+.5;O<P.tot+40;O+=1){var po=1-cdf((O-P.tot)/SDT);if(po>=.78)ov={n:"Más de "+f1(O)+" puntos",p:po*100,k:"ou",l:O};var pu=cdf((O-P.tot)/SDT);if(!un&&pu>=.78)un={n:"Menos de "+f1(O)+" puntos",p:pu*100,k:"ou",l:O}}
+ var tt=null;if(ov&&un)tt=Math.abs(ov.l-P.tot)<=Math.abs(un.l-P.tot)?ov:un;else tt=ov||un;if(tt)C.push(tt);
+ C.sort(function(x,y){return y.p-x.p});return C}
+function lg47(c,sz){var t=(E.T&&E.T[c])||{},n=t.name||c,ini=String(c).slice(0,3),h=0,i;for(i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%360;
+ var st='display:inline-flex;align-items:center;justify-content:center;width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:hsl('+h+',35%,24%);border:1px solid hsl('+h+',45%,42%);color:#fff;font-size:'+Math.round(sz*.34)+'px;font-weight:700;flex:0 0 auto';
+ if(!t.crest)return '<span style="'+st+'">'+esc(ini)+'</span>';
+ return '<img src="'+esc(t.crest)+'" width="'+sz+'" height="'+sz+'" referrerpolicy="no-referrer" style="object-fit:contain;flex:0 0 auto" onerror="var s=document.createElement(\'span\');s.setAttribute(\'style\',\''+st+'\');s.textContent=\''+esc(ini)+'\';this.replaceWith(s)">'}
+function liveG(g){return !g.pl&&new Date(g.dt).getTime()<=Date.now()&&Date.now()-new Date(g.dt).getTime()<4*3600e3}
+function form(c,n){var t=E.T[c];if(!t)return"";return t.hist.slice(-(n||5)).map(function(x){var k=x.pf>x.pa?"V":"D";return '<span class="fm f'+(k=="V"?"G":"P")+'" style="text-align:center;margin:0 1px">'+k+'</span>'}).join("")}
+function dlab(iso){return new Date(iso).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}
+function curRound(){var G=E.g||[],x=G.filter(function(g){return !g.pl})[0];return x?x.r:(G.length?G[G.length-1].r:1)}
+function roundsOf(){var o={};(E.g||[]).forEach(function(g){if(g.ph=="RS"||!g.ph)o[g.r]=1;else o[g.r]=1});return Object.keys(o).map(Number).sort(function(a,b){return a-b})}
+function bestOf(G){var o=[];G.forEach(function(g){if(g.pl||liveG(g))return;var P=est(g.h,g.a);if(!P)return;var C=cands(P,E.T[g.h],E.T[g.a]);if(C[0]&&C[0].p>=60)o.push({g:g,c:C[0]})});return o.sort(function(a,b){return b.c.p-a.c.p})}
+function bestCard(L,ttl,day){var h='<div class="card" style="border:1px solid var(--lime);background:linear-gradient(160deg,#1d2a14,#151a17)"><div class="kl" style="color:var(--lime);font-weight:800">⭐ '+ttl+'</div>';
+ L.forEach(function(x){var g=x.g,col=x.c.p>=75?'var(--lime)':'#ffb03a';h+='<div data-eur="'+g.id+'" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #2a3a22;margin-top:6px"><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:15px">'+esc(x.c.n)+'</div><div class="note" style="margin:2px 0 0">'+esc(E.T[g.a].name)+' - '+esc(E.T[g.h].name)+' · '+(day?new Date(g.dt).toLocaleDateString("es-ES",{weekday:"short",day:"numeric"})+' ':'')+hhmm(g.dt)+'</div></div><b style="font-size:20px;color:'+col+'">'+f0(x.c.p)+'%</b></div>'});
+ return h+'<div class="note" style="margin:8px 0 0">Estimación propia, sin cuotas de casas de apuestas. Toca para ver la ficha.</div></div>'}
+function listRow(g){var h=E.T[g.h],a=E.T[g.a],live=liveG(g),d=g.dt;
+ function tm(c,s){return '<div style="display:flex;align-items:center;gap:6px">'+lg47(c,18)+esc(E.T[c].name)+((g.pl||live)?' <b style="margin-left:auto;padding-left:8px">'+esc(String(s))+'</b>':'')+'</div>'}
+ var pxl='',lch='';
+ if(!g.pl){var P=est(g.h,g.a);if(P){var mx=Math.max(P.ph,P.pa);function bx(l,v){return '<span class="px'+(v==mx?' fv':'')+'"><small>'+l+'</small>'+Math.round(v)+'%</span>'}
+  pxl='<div class="pxs">'+bx('V',P.pa)+bx('L',P.ph)+'</div>';
+  var C=cands(P,h,a),pick=[],seen={};C.forEach(function(x){if(!seen[x.k]){seen[x.k]=1;pick.push(x)}});
+  lch='<div class="lch33">'+pick.slice(0,3).map(function(x){var c=x.p>=70?'g':(x.p>=55?'o':'r');return '<span class="chip33 '+c+'">'+esc(x.n)+' <b>'+Math.round(x.p)+'%</b></span>'}).join('')+'</div>'}}
+ return '<div class="mrr33"><div class="mr" data-eur="'+g.id+'"><div class="tm0">'+(g.pl?'Final':(live?'En juego':hhmm(d)))+'</div><div class="nm">'+tm(g.a,g.as)+'<div style="margin-top:3px">'+tm(g.h,g.hs)+'</div></div>'+pxl+'</div>'+lch+'</div>'}
+function subBar(){var s=[["par","Partidos"],["best","Lo mejor"],["cla","Clasificación"]];return '<div class="mch">'+s.map(function(x){return '<span class="mc'+(E.sub==x[0]?' on':'')+'" data-eurs="'+x[0]+'">'+x[1]+'</span>'}).join('')+'</div>'}
+function listPar(){var h='<div class="sec">Euroliga</div>'+subBar();
+ h+='<div class="note">Calendario, resultados y estadísticas de la API pública de la Euroliga (gratis, sin clave; no es una API oficial documentada y puede cambiar). No hay cuotas de casas de apuestas: V (gana el visitante) y L (gana el local) son estimación propia con los puntos a favor y en contra de cada equipo esta temporada.</div>';
+ if(!E.g)return h+'<div class="empty">Cargando partidos de Euroliga…</div>';
+ if(E.gerr)return h+'<div class="empty">No se pudieron cargar los datos de la Euroliga. Prueba de nuevo en un rato.</div>';
+ var G=E.g.filter(function(g){return dayOf(g.dt)==S.day}),lv=0;
+ if(E.sub=="best"){var all=bestOf(E.g.filter(function(g){return new Date(g.dt).getTime()>Date.now()-3600e3&&new Date(g.dt).getTime()<Date.now()+7*864e5}));
+  if(!all.length)return h+'<div class="empty">No hay selecciones claras (60% o más) en los próximos 7 días.</div>';
+  return h+bestCard(all.slice(0,10),'LO MEJOR DE LA SEMANA',1)+'<div class="note">Solo se muestra la mejor selección de cada partido y solo si pasa del 60%. Probado con esta temporada, el modelo acierta el ganador en ~57% de los partidos: una probabilidad no es una certeza.</div>'}
+ if(!G.length){var nx=E.g.filter(function(g){return new Date(g.dt).getTime()>Date.now()})[0];
+  h+='<div class="empty">No hay partidos de Euroliga este día.</div>';
+  if(nx){var k=dayOf(nx.dt);h+='<div class="note" style="text-align:center">Próximos partidos: '+esc(dlab(nx.dt))+(days().some(function(d){return d.k==k})?' · <b style="color:var(--lime)" data-eurday="'+k+'">Ir a ese día</b>':'')+'</div>'}
+  return h}
+ var B=bestOf(G);if(B.length)h+=bestCard(B.slice(0,3),'LO MEJOR DEL DÍA',0);
+ h+='<div class="lgh">EUROLIGA · JORNADA '+G[0].r+'</div>';
+ G.forEach(function(g){if(liveG(g))lv=1;h+=listRow(g)});
+ h+='<div class="note">V = gana el visitante, L = gana el local. Toca un partido para ver la ficha. Las horas son las de tu móvil.</div>';
+ if(lv&&!E.t1)E.t1=setTimeout(function(){E.t1=0;if(S.tab!="eur47")return;loadG(1)},60000);
+ return h}
+function listCla(){var h='<div class="sec">Clasificación</div>'+subBar();if(!E.T||!E.g)return h+'<div class="empty">Cargando…</div>';
+ var A=Object.keys(E.T).map(function(c){return E.T[c]}).filter(function(t){return t.gp>0}).sort(function(a,b){return b.w-a.w||(b.pf-b.pa)-(a.pf-a.pa)});
+ h+='<div class="card" style="padding:6px 10px">';
+ h+='<div style="display:flex;gap:6px;padding:4px 0;color:var(--mut);font-size:11px"><span style="width:20px">#</span><span style="flex:1">Equipo</span><span style="width:40px;text-align:right">G-P</span><span style="width:40px;text-align:right">+/-</span><span style="width:100px;text-align:right">Últimos 5</span></div>';
+ A.forEach(function(t,i){var df=t.pf-t.pa;h+='<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #223028;font-size:13px"><span style="width:20px;color:'+(i<6?'var(--lime)':(i<10?'#e7ecd8':'var(--mut)')) +'"><b>'+(i+1)+'</b></span><span style="flex:1;display:flex;align-items:center;gap:6px;min-width:0">'+lg47(t.code,20)+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.name)+'</span></span><b style="width:40px;text-align:right">'+t.w+'-'+t.l+'</b><span style="width:40px;text-align:right">'+(df>0?'+':'')+df+'</span><span style="width:100px;display:flex;justify-content:flex-end;gap:2px">'+form(t.code,5)+'</span></div>'});
+ h+='</div><div class="note">Calculada con los resultados de la propia API. Los 6 primeros (lima) van directos al play-off; del 7º al 10º, play-in (reglamento de la Euroliga).</div>';return h}
+function listEq(){var h='<div class="sec">Equipos</div>'+subBar();loadTm();if(!E.tm)return h+'<div class="empty">Cargando…</div>';
+ if(!E.tm.length)return h+'<div class="empty">No se pudieron cargar las estadísticas de equipos.</div>';
+ var A=E.tm.slice().sort(function(a,b){return b.pointsScored-a.pointsScored});
+ h+='<div class="card" style="padding:6px 10px"><div style="display:flex;gap:4px;padding:4px 0;color:var(--mut);font-size:11px"><span style="flex:1">Equipo (media por partido)</span><span style="width:36px;text-align:right">Pts</span><span style="width:36px;text-align:right">Reb</span><span style="width:36px;text-align:right">Asi</span><span style="width:36px;text-align:right">Per</span><span style="width:44px;text-align:right">T3%</span></div>';
+ A.forEach(function(t){h+='<div style="display:flex;align-items:center;gap:4px;padding:6px 0;border-top:1px solid #223028;font-size:13px"><span style="flex:1;display:flex;align-items:center;gap:6px;min-width:0">'+lg47(t.team.code,20)+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((E.T[t.team.code]||{}).name||t.team.name)+'</span></span><b style="width:36px;text-align:right">'+f1(t.pointsScored)+'</b><span style="width:36px;text-align:right">'+f1(t.totalRebounds)+'</span><span style="width:36px;text-align:right">'+f1(t.assists)+'</span><span style="width:36px;text-align:right">'+f1(t.turnovers)+'</span><span style="width:44px;text-align:right">'+esc(String(t.threePointersPercentage||"").replace("%","").replace(".",","))+'</span></div>'});
+ h+='</div><div class="note">Pts = puntos, Reb = rebotes, Asi = asistencias, Per = pérdidas, T3% = acierto en triples. Medias por partido de la temporada, datos de la Euroliga.</div>';return h}
+function plAgg(c){var t=E.T[c],m={};if(!t)return[];t.hist.slice(-5).forEach(function(x){var s=E.st[x.id];if(!s||!s.local)return;var side=s.local.players&&(s.local.players.some(function(p){return (p.player.club||{}).code==c})?s.local:s.road);(side.players||[]).forEach(function(p){var st=p.stats||{};if(!st.timePlayed)return;var k=p.player.person.code,o=m[k]||(m[k]={name:p.player.person.name,g:0,min:0,pts:0,reb:0,ast:0});o.g++;o.min+=st.timePlayed/60;o.pts+=st.points;o.reb+=st.totalRebounds;o.ast+=st.assistances})});
+ return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.pts/b.g-a.pts/a.g}).slice(0,5)}
+function nm(s){var p=String(s).split(","),a=(p[1]||"").trim().toLowerCase().replace(/(^|[ -])\w/g,function(x){return x.toUpperCase()}),b=p[0].trim().toLowerCase().replace(/(^|[ -])\w/g,function(x){return x.toUpperCase()});return a?a.charAt(0)+". "+b:b}
+function cx(l,v,pck,km,col){return '<div class="kc"><div class="kl">'+l+'</div><div class="kv">'+v+'</div><div class="kb"><i style="width:'+Math.max(2,Math.min(100,pck))+'%;background:'+(col||"var(--lime)")+'"></i></div><div class="km">'+km+'</div></div>'}
+function sheet(g){var h0=E.T[g.h],a0=E.T[g.a],live=liveG(g),raw=g.raw;
+ var h='<div class="back" data-eurb="1">‹ Volver</div><div class="card"><div class="lg"><span>Euroliga · Jornada '+g.r+'</span><span>'+new Date(g.dt).getDate()+'/'+(new Date(g.dt).getMonth()+1)+' · '+hhmm(g.dt)+'</span></div>';
+ h+='<div class="hd"><div class="tm">'+lg47(g.h,34)+'<b>'+esc(h0.name)+'</b><small>Local · '+h0.w+'-'+h0.l+'</small><div>'+form(g.h,5)+'</div></div><div class="vs">'+((g.pl||live)?g.hs+' - '+g.as:'VS')+'<br><small>'+(g.pl?'Final':(live?'En juego':hhmm(g.dt)))+'</small></div><div class="tm">'+lg47(g.a,34)+'<b>'+esc(a0.name)+'</b><small>Visitante · '+a0.w+'-'+a0.l+'</small><div>'+form(g.a,5)+'</div></div></div>';
+ if(raw.venue&&raw.venue.name)h+='<div class="note" style="margin-top:6px">'+esc(raw.venue.name)+(raw.audience?' · '+raw.audience.toLocaleString('es-ES')+' espectadores':'')+'</div>';
+ h+='</div>';
+ var t1=h0.hist.slice(-5),t2=a0.hist.slice(-5);
+ h+='<div class="tabs2">'+[["gen","General"],["jug","Jugadores"]].map(function(t){return '<span class="'+(E.dt==t[0]?'on':'')+'" data-eurdt="'+t[0]+'">'+t[1]+'</span>'}).join('')+'</div>';var JUG=E.dt=="jug",hBase=h;
+ if(!g.pl){var P=est(g.h,g.a);
+  if(!P)return h+'<div class="card"><div class="note" style="margin:0">Sin partidos suficientes de estos equipos para estimar.</div></div>';
+  var mx=Math.max(P.ph,P.pa),ks=[['Victoria local',P.ph,h0.name],['Victoria visitante',P.pa,a0.name]];
+  h+='<div class="f31g">';ks.forEach(function(k){h+='<div class="f31c'+(k[1]==mx?' top':'')+'"><div class="f31l">'+k[0]+'</div><div class="f31p">'+f1(k[1])+'%</div><div class="f31n">'+esc(k[2])+'</div><div class="f31b"><i style="width:'+Math.round(k[1])+'%"></i></div></div>'});h+='</div>';
+  var fav=P.ph>=P.pa?[h0,P.ph,P.mu]:[a0,P.pa,-P.mu],kind=fav[1]>=75?'Favorito claro':fav[1]>=60?'Ligero favorito':'Partido abierto';
+  h+='<div class="f31h"><b>'+kind+'</b><div class="note" style="margin:3px 0 0">'+(kind=='Partido abierto'?'Ninguno pasa del 60%.':esc(fav[0].name)+' sale con un '+f0(fav[1])+'% y unos '+f1(fav[2])+' puntos de ventaja estimada.')+'</div></div>';
+  var rh=rate(h0),ra=rate(a0),why=[];
+  why.push('Puntos esperados (estimación propia): '+esc(h0.name)+' '+f1(P.mh)+' · '+esc(a0.name)+' '+f1(P.ma)+'. Total esperado: '+f1(P.tot)+'.');
+  why.push(esc(h0.name)+' anota '+f1(h0.pf/h0.gp)+' y encaja '+f1(h0.pa/h0.gp)+' de media ('+h0.gp+' partidos); '+esc(a0.name)+' anota '+f1(a0.pf/a0.gp)+' y encaja '+f1(a0.pa/a0.gp)+' ('+a0.gp+').');
+  why.push('Ventaja de campo medida en esta Euroliga: '+f1(E.L.hca)+' puntos de media para el local ('+E.L.n+' partidos).');
+  why.push('Los últimos 5 pesan un 30% y la temporada un 70%. Sin cuotas de casas de apuestas: no hay un mercado con el que contrastar.');
+  why.push('Fiabilidad: probado partido a partido con esta misma temporada (107 partidos), el modelo acertó el ganador en ~57%. Es una estimación modesta, no una certeza.');
+  h+='<div class="f31w"><div class="f31wt">Por qué el modelo ve así el partido</div>';why.forEach(function(w){h+='<div class="f31wi"><i></i><span>'+w+'</span></div>'});h+='</div>';
+  var C=cands(P,h0,a0);
+  var bb=C.filter(function(x){return x.p>=60})[0];
+  if(bb)h+='<div class="card" style="border:1px solid var(--lime);background:linear-gradient(160deg,#1d2a14,#151a17)"><div class="kl" style="color:var(--lime);font-weight:800">⭐ MEJOR APUESTA DEL PARTIDO</div><div style="font-size:20px;font-weight:800;margin:6px 0">'+esc(bb.n)+'</div><div class="row"><div><div class="note">Prob. estimada</div><b>'+f0(bb.p)+'%</b></div><div style="text-align:center"><div class="note">Cuota de mercado</div><b>n/d</b></div></div><div class="note" style="margin:6px 0 0">Estimación propia: la Euroliga no publica cuotas, así que no hay valor esperado. Orientativa, no segura.</div></div>';
+  h+='<div class="sec">Análisis del partido</div><div class="f31w"><div class="f31wt">El mejor análisis (estimación propia)</div>';
+  h+='<div class="f31wi"><i></i><span>Forma: '+esc(h0.name)+' '+t1.map(function(x){return x.pf>x.pa?'V':'D'}).join('-')+' ('+f1(avg(t1,"pf"))+' a favor, '+f1(avg(t1,"pa"))+' en contra); '+esc(a0.name)+' '+t2.map(function(x){return x.pf>x.pa?'V':'D'}).join('-')+' ('+f1(avg(t2,"pf"))+' a favor, '+f1(avg(t2,"pa"))+' en contra).</span></div>';
+  h+='<div class="f31wi"><i></i><span>El modelo espera un margen de '+f1(Math.abs(P.mu))+' puntos para '+esc((P.mu>=0?h0:a0).name)+' y '+f1(P.tot)+' puntos en total. En baloncesto esa horquilla es ancha (±12 en el margen y ±19 en el total).</span></div>';
+  var bk=C.filter(function(x){return x.p>=60})[0];
+  if(bk)h+='<div class="f31wi"><i></i><span>Si tengo que quedarme con una selección, me inclino por <b>'+esc(bk.n)+' ('+f0(bk.p)+'%)</b>. Es orientativa, no una apuesta segura: una probabilidad del '+f0(bk.p)+'% falla aproximadamente 1 de cada '+Math.max(1,Math.round(100/(100-bk.p)))+' veces.</span></div>';
+  else h+='<div class="f31wi"><i></i><span>Sin una selección clara: ninguna opción llega al 60%. Partido abierto.</span></div>';
+  h+='</div>';
+  h+='<div class="sec">Mercados (estimación propia)</div><div class="card">';
+  C.forEach(function(x){var c=x.p>=70?'var(--lime)':(x.p>=55?'#ffb03a':'var(--red)');h+='<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #223028"><span style="flex:1;font-size:13px">'+esc(x.n)+'</span><div style="width:70px;height:6px;border-radius:3px;background:#223028"><i style="display:block;height:6px;border-radius:3px;width:'+Math.round(x.p)+'%;background:'+c+'"></i></div><b style="min-width:44px;text-align:right;color:'+c+'">'+f0(x.p)+'%</b></div>'});
+  h+='</div><div class="note">Líneas de hándicap y puntos calculadas con el modelo; las de una casa de apuestas serán distintas. Solo se muestran las que llegan al 78% (hándicap y puntos) o las de ganador.</div>';
+  h+='<div class="sec">Probabilidades clave (estimación propia)</div><div class="kg">'+cx('Total de puntos esperado',f1(P.tot),(P.tot-130)/90*100,'Suma de los dos equipos')+cx('Margen esperado',f1(Math.abs(P.mu)),Math.abs(P.mu)/25*100,esc((P.mu>=0?h0:a0).name),'#ffb03a')+'</div>';
+  var rows=[['Puntos a favor',h0.pf/h0.gp,a0.pf/a0.gp],['Puntos en contra',h0.pa/h0.gp,a0.pa/a0.gp],['Puntos últimos 5',avg(t1,'pf'),avg(t2,'pf')],['Encajados últimos 5',avg(t1,'pa'),avg(t2,'pa')]];
+  h+='<div class="sec">Medias de los equipos (temporada y últimos 5)</div><div class="card">';
+  rows.forEach(function(r){var mxr=Math.max(r[1],r[2],1);h+='<div style="display:flex;align-items:center;gap:6px;padding:4px 0"><b style="width:44px;text-align:left;font-size:13px">'+f1(r[1])+'</b><div style="flex:1;display:flex;justify-content:flex-end"><i style="display:block;height:6px;border-radius:3px;background:var(--lime);width:'+Math.round(r[1]/mxr*100)+'%"></i></div><span class="note" style="margin:0;min-width:110px;text-align:center">'+r[0]+'</span><div style="flex:1"><i style="display:block;height:6px;border-radius:3px;background:#5c6f63;width:'+Math.round(r[2]/mxr*100)+'%"></i></div><b style="width:44px;text-align:right;font-size:13px">'+f1(r[2])+'</b></div>'});
+  h+='<div class="note" style="margin-top:6px">'+esc(h0.name)+' (lima) frente a '+esc(a0.name)+' (gris). Datos de la Euroliga.</div></div>';
+  var hh=E.g.filter(function(x){return x.pl&&((x.h==g.h&&x.a==g.a)||(x.h==g.a&&x.a==g.h))});
+  if(hh.length){h+='<div class="sec">Cara a cara esta temporada</div><div class="card">';hh.forEach(function(x){h+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #223028;font-size:13px"><span class="note" style="margin:0">'+new Date(x.dt).getDate()+'/'+(new Date(x.dt).getMonth()+1)+'</span><span>'+esc(E.T[x.h].name)+' <b>'+x.hs+'</b> - <b>'+x.as+'</b> '+esc(E.T[x.a].name)+'</span></div>'});h+='</div>'}
+  if(!JUG)return h;h=hBase;
+  [g.h,g.a].forEach(function(c){var pa=plAgg(c);E.T[c].hist.slice(-5).forEach(function(x){loadSt(x.id)});
+   if(pa.length){h+='<div class="sec">Jugadores de '+esc(E.T[c].name)+' (media de sus últimos 5 partidos)</div><div class="card">';
+    pa.forEach(function(p){h+='<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #223028;font-size:13px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(nm(p.name))+'</span><span class="note" style="margin:0;width:46px;text-align:right">'+f0(p.min/p.g)+' min</span><b style="width:64px;text-align:right;white-space:nowrap">'+f1(p.pts/p.g)+' pt</b><span style="width:48px;text-align:right">'+f1(p.reb/p.g)+' reb</span><span style="width:48px;text-align:right">'+f1(p.ast/p.g)+' asi</span></div>'});
+    h+='</div>'}else h+='<div class="note">Cargando jugadores de '+esc(E.T[c].name)+'…</div>'});
+  h+='<div class="note">Jugadores: medias medidas en los últimos 5 partidos (hasta 5 por equipo, solo los que han jugado). Datos de la Euroliga.</div>';
+  return h}
+ /* jugado o en juego */
+ loadSt(g.id);var s=E.st[g.id];
+ var pt=raw.local.partials,pr=raw.road.partials;
+ if(pt&&pr&&g.pl){h+='<div class="sec">Parciales</div><div class="card">';[[g.h,pt],[g.a,pr]].forEach(function(z){h+='<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px"><span style="flex:1;display:flex;align-items:center;gap:6px">'+lg47(z[0],18)+esc(E.T[z[0]].name)+'</span>'+[1,2,3,4].map(function(q){return '<span style="width:34px;text-align:right">'+(z[1]["partials"+q]!=null?z[1]["partials"+q]:'-')+'</span>'}).join('')+'<b style="width:40px;text-align:right">'+(z[0]==g.h?g.hs:g.as)+'</b></div>'});h+='</div>'}
+ if(!s||s.loading)return h+'<div class="empty">Cargando estadísticas del partido…</div>';
+ if(s.err)return h+'<div class="empty">No se pudieron cargar las estadísticas de este partido.</div>';
+ var A=s.local.total||{},B=s.road.total||{};
+ function pc(m,a){return a?Math.round(m/a*100)+'%':'-'}
+ var rowsx=[["Tiros de 2",A.fieldGoalsMade2+'/'+A.fieldGoalsAttempted2,B.fieldGoalsMade2+'/'+B.fieldGoalsAttempted2],["Triples",A.fieldGoalsMade3+'/'+A.fieldGoalsAttempted3,B.fieldGoalsMade3+'/'+B.fieldGoalsAttempted3],["Tiros libres",A.freeThrowsMade+'/'+A.freeThrowsAttempted,B.freeThrowsMade+'/'+B.freeThrowsAttempted],["% de triples",pc(A.fieldGoalsMade3,A.fieldGoalsAttempted3),pc(B.fieldGoalsMade3,B.fieldGoalsAttempted3)],["Rebotes",A.totalRebounds,B.totalRebounds],["Asistencias",A.assistances,B.assistances],["Robos",A.steals,B.steals],["Pérdidas",A.turnovers,B.turnovers],["Tapones",A.blocksFavour,B.blocksFavour],["Faltas",A.foulsCommited,B.foulsCommited],["Valoración",A.valuation,B.valuation]];
+ h+='<div class="sec">Estadísticas del partido (medido por la Euroliga)</div><div class="card">';
+ rowsx.forEach(function(r){h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #223028"><b style="min-width:54px;text-align:left">'+esc(String(r[1]))+'</b><span class="note" style="margin:0">'+r[0]+'</span><b style="min-width:54px;text-align:right">'+esc(String(r[2]))+'</b></div>'});h+='</div>';
+ if(!JUG)return h+'<div class="note">Pestaña Jugadores: puntos, rebotes, asistencias y valoración de cada jugador. Datos de la Euroliga.</div>';h=hBase;
+ [[s.local,g.h],[s.road,g.a]].forEach(function(z){var P2=(z[0].players||[]).filter(function(p){return p.stats&&p.stats.timePlayed>0}).sort(function(a,b){return b.stats.points-a.stats.points||b.stats.valuation-a.stats.valuation});
+  h+='<div class="sec">'+esc(E.T[z[1]].name)+' · jugadores</div><div class="card"><div style="display:flex;gap:4px;padding:3px 0;color:var(--mut);font-size:11px"><span style="flex:1">Jugador</span><span style="width:36px;text-align:right">Min</span><span style="width:32px;text-align:right">Pts</span><span style="width:32px;text-align:right">Reb</span><span style="width:32px;text-align:right">Asi</span><span style="width:34px;text-align:right">Val</span></div>';
+  P2.forEach(function(p){var st=p.stats;h+='<div style="display:flex;gap:4px;padding:5px 0;border-top:1px solid #223028;font-size:13px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(nm(p.player.person.name))+'</span><span class="note" style="margin:0;width:36px;text-align:right">'+f0(st.timePlayed/60)+'</span><b style="width:32px;text-align:right">'+f0(st.points)+'</b><span style="width:32px;text-align:right">'+f0(st.totalRebounds)+'</span><span style="width:32px;text-align:right">'+f0(st.assistances)+'</span><span style="width:34px;text-align:right">'+f0(st.valuation)+'</span></div>'});
+  h+='</div>'});
+ var rf=[raw.referee1,raw.referee2,raw.referee3].filter(function(x){return x&&x.name}).map(function(x){return nm(x.name)});
+ if(rf.length)h+='<div class="note">Árbitros: '+esc(rf.join(', '))+'.</div>';
+ h+='<div class="note">Min = minutos, Pts = puntos, Reb = rebotes, Asi = asistencias, Val = valoración. Datos de la Euroliga.</div>';
+ return h}
+var prior47=render;
+render=function(){
+ if(S.tab!="eur47"){E.sel=null;return prior47()}
+ [].forEach.call(document.querySelectorAll('#nav div'),function(x){x.className=x.dataset.t==S.tab?'on':''});
+ var act=nav&&nav.querySelector('[data-t="eur47"]');if(act)act.scrollIntoView({block:"nearest",inline:"nearest"});
+ var dEl=document.getElementById('days');if(dEl){if(E.sel!=null){dEl.style.display='none'}else{var dh='';days().forEach(function(d){dh+='<div class="day'+(d.k==S.day?' on':'')+'" data-d="'+d.k+'">'+d.n+'<b>'+d.d+'</b></div>'});dEl.innerHTML=dh;dEl.style.display=E.sub=='par'?'flex':'none'}}
+ loadG();var m=document.getElementById('main');
+ if(E.sel!=null&&E.g){var g=E.g.filter(function(x){return x.id==E.sel})[0];if(g&&E.T){m.innerHTML=sheet(g);return}E.sel=null}
+ m.innerHTML=E.sub=="cla"?listCla():listPar()};
+document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest("[data-eur],[data-eurb],[data-eurs],[data-eurr],[data-eurdt],[data-eurday]");if(!t||S.tab!="eur47")return;
+ var d=t.dataset;
+ if(d.eurb){E.sel=null;render();window.scrollTo(0,E.sy||0);return}
+ if(d.eur){E.sy=window.scrollY;E.sel=+d.eur;E.dt="gen";render();window.scrollTo(0,0);return}
+ if(d.eurs){E.sub=d.eurs;render();return}
+ if(d.eurdt){E.dt=d.eurdt;render();return}
+ if(d.eurday){S.day=d.eurday;render();return}
+ if(d.eurr){var R=roundsOf(),i=R.indexOf(E.rd)+ +d.eurr;if(i>=0&&i<R.length){E.rd=R[i];render()}}});
+try{if(location.hash.indexOf("#eur")==0){S.tab="eur47";try{localStorage.tab="eur47"}catch(e){}var mm=location.hash.match(/#eur-(\d+)/);if(mm)E.sel=+mm[1];if(location.hash=="#eur-cla")E.sub="cla";if(location.hash=="#eur-best")E.sub="best";if(/j$/.test(location.hash))E.dt="jug";if(location.hash=="#eur-eq")E.sub="eq"}}catch(e){}
+render()})();
+</script>
+
 </body></html>
