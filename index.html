@@ -2314,4 +2314,31 @@ document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.targe
  else if(a.indexOf("del")==0){EV.legs.splice(parseInt(a.slice(3)),1);render()}});
 })();
 </script>
+<script>
+/* v53: Marcador probable (Poisson): 1X2, marcador mas probable, goles esperados y forma (solo anade) */
+(function(){
+function pf(l,k){var e=Math.exp(-l),r=e;for(var i=1;i<=k;i++)r*=l/i;return r}
+function dl(p,c,t,sz){var o=sz||60,i=o-10;return '<div style="flex:none;width:'+o+'px;height:'+o+'px;border-radius:50%;background:conic-gradient('+c+' '+Math.max(3,Math.min(100,Math.round(p)))*3.6+'deg,#2a3358 0);display:flex;align-items:center;justify-content:center"><div style="width:'+i+'px;height:'+i+'px;border-radius:50%;background:#101a3c;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:'+c+'">'+t+'</div></div>'}
+function mx(a,b){var M=[],H=0,D=0,A=0,N=8;for(var i=0;i<=N;i++){M.push([]);for(var j=0;j<=N;j++){var q=pf(a,i)*pf(b,j);M[i].push(q);if(i>j)H+=q;else if(i==j)D+=q;else A+=q}}var s=H+D+A;return{M:M,H:H/s,D:D/s,A:A/s,s:s}}
+function fit(r){var best=null,bd=9;for(var a=.2;a<=3.6;a+=.1)for(var b=.2;b<=3.6;b+=.1){var m=mx(a,b),d=Math.pow(m.H*100-r.prob_home,2)+Math.pow(m.D*100-r.prob_draw,2)+Math.pow(m.A*100-r.prob_away,2);if(best==null||d<bd){bd=d;best={a:a,b:b}}}return best}
+function c1(x){return x.toFixed(1).replace(".",",")}
+function pc(x){return x>=10?Math.round(x)+"%":x.toFixed(1).replace(".",",")+"%"}
+function card53(p){var e=p.event,m=p.markets,r=m.match_result;if(!r)return"";
+ var xh=m.expected_goals&&m.expected_goals.home,xa=m.expected_goals&&m.expected_goals.away,est=false;
+ if(xh==null||xa==null){var f=fit(r);xh=f.a;xa=f.b;est=true}
+ var P=mx(xh,xa),S=[];for(var i=0;i<=6;i++)for(var j=0;j<=6;j++)S.push({s:i+"-"+j,p:P.M[i][j]/P.s*100});S.sort(function(a,b){return b.p-a.p});
+ var T=S[0],g="#2bff88",y="#ffb020",b="#6ea8ff";
+ var h='<div class="card"><b style="font-size:13px">📐 Marcador probable</b><div class="note" style="margin:2px 0 8px">Modelo de Poisson con los goles esperados de cada equipo.</div>';
+ h+='<div style="display:flex;justify-content:space-around;text-align:center">';
+ [[P.H*100,g,e.home_team,"Local"],[P.D*100,y,"Empate",""],[P.A*100,b,e.away_team,"Visitante"]].forEach(function(x){h+='<div style="width:30%;display:flex;flex-direction:column;align-items:center;gap:4px">'+dl(x[0],x[1],Math.round(x[0])+"%",64)+'<b style="font-size:12px;line-height:1.2">'+esc(x[2])+'</b></div>'});
+ h+='</div><div style="background:#16213f;border:1px solid #243060;border-radius:14px;padding:12px;margin-top:12px;text-align:center"><div class="note" style="margin:0">Marcador más probable</div><div style="font-size:30px;font-weight:800;color:var(--lime);margin:2px 0">'+T.s.replace("-"," - ")+'</div><div class="note" style="margin:0">'+pc(T.p)+' de probabilidad</div><div style="display:flex;justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">';
+ S.slice(1,5).forEach(function(x){h+='<span style="padding:5px 10px;border-radius:10px;background:#1b2a5e;font-size:12px">'+x.s+' · '+pc(x.p)+'</span>'});
+ h+='</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">';
+ [[e.home_team,xh,e.home_team_id],[e.away_team,xa,e.away_team_id]].forEach(function(x){h+='<div style="background:#16213f;border:1px solid #243060;border-radius:14px;padding:10px;text-align:center"><div class="note" style="margin:0;font-size:12px">Goles esperados</div><div style="font-size:24px;font-weight:800">'+c1(x[1])+'</div><b style="font-size:12px">'+esc(x[0])+'</b><div style="margin-top:6px">'+fm(x[2])+'</div></div>'});
+ h+='</div><div class="note" style="margin-top:8px">'+(est?'La fuente no da goles esperados de este partido: se estiman a partir de su 1X2. ':'')+'Los porcentajes de Poisson pueden diferir algo del modelo del proveedor (ver "Probabilidades clave"). Forma: G ganado, E empatado, P perdido (últimos 5). Estimación, no es segura.</div></div>';
+ return h}
+var _d53=window.detailV;
+window.detailV=function(){var h=_d53();try{if(S.selK||S.dtab!="gen")return h;var p=S.preds.filter(function(x){return x.event.id==S.sel})[0];if(!p)return h;var k='<div class="sec">Probabilidades clave</div>',i=h.indexOf(k),c=card53(p);return i<0?h+c:h.slice(0,i)+c+h.slice(i)}catch(x){return h}};
+})();
+</script>
 </body></html>
