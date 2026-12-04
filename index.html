@@ -1419,10 +1419,11 @@ function sheetEx(e){var c=e.competitions[0],cp=c.competitors,hh=cp.filter(functi
  var h='<div class="back" data-exb="1">‹ Volver</div><div class="card"><div class="lg"><span>'+esc(e.__lg)+'</span><span>'+d.getDate()+"/"+(d.getMonth()+1)+" · "+hhmm(e.date)+'</span></div>';
  h+='<div class="hd"><div class="tm">'+sh(hh)+'<b>'+hn+'</b><small>Local</small><div>'+fmx(hh.form)+'</div></div><div class="vs">VS<br><small>'+hhmm(e.date)+'</small></div><div class="tm">'+sh(aa)+'<b>'+an+'</b><small>Visitante</small><div>'+fmx(aa.form)+'</div></div></div></div>';
  h+='<div class="tabs2">';[["gen","General"],["jug","Jugadores"],["gol","Goles"],["tir","Tiros"],["cor","Córners"],["tar","Tarjetas"]].forEach(function(t){h+='<span class="'+(EX.dt==t[0]?"on":"")+'" data-exdt="'+t[0]+'">'+t[1]+'</span>'});h+='</div>';
- if(EX.dt!="gen")return h+'<div class="card"><div class="note" style="margin:0">ESPN no da este dato para esta liga (jugadores, goles por tramos, tiros, córners y tarjetas), y no lo invento. Está en la pestaña General lo que sí hay.</div></div>';
+ if(EX.dt!="gen")return h+'<div class="card"><div class="note" style="margin:0">'+(e.__goal?'GOAL API':'ESPN')+' no da este dato para esta liga (jugadores, goles por tramos, tiros, córners y tarjetas), y no lo invento. Está en la pestaña General lo que sí hay.</div></div>';
  if(live){return h+'<div class="card"><div class="note" style="margin:0">Partido en juego o terminado ('+esc(st.description)+'). Marcador: '+esc(hh.score)+' - '+esc(aa.score)+'.</div></div>'}
- var H=M[hh.team.id],A=M[aa.team.id],hasO=P&&!P.est,av=[!!(hh.form&&aa.form),!!(H&&A),hasO],na=av.filter(Boolean).length,have=[],miss=[];(av[0]?have:miss).push('forma');(av[1]?have:miss).push('tabla de la liga');(av[2]?have:miss).push('cuotas de mercado');miss.push('tarjetas','tiros','córners','histórico de partidos');
- h+='<div class="f31"><div class="f31q"><div class="f31qt"><span>Datos disponibles para este partido</span><b>Limitada · '+na+' de 5</b></div><div class="f31qb"><i style="width:'+Math.round(na/5*100)+'%"></i></div><div class="note" style="margin:4px 0 0">Aquí hay '+(have.length?have.join(', '):'muy pocos datos')+' (ESPN). Faltan '+miss.join(', ')+': la estimación es menos fiable que en las ligas con ficha completa.</div></div>';
+ var H=M[hh.team.id],A=M[aa.team.id],hasO=P&&!P.est,av=[!!(hh.form&&aa.form),!!(H&&A),hasO],na=av.filter(Boolean).length,have=[],miss=[];(av[0]?have:miss).push('forma');(av[1]?have:miss).push(e.__goal?'resultados de la liga':'tabla de la liga');(av[2]?have:miss).push('cuotas de mercado');miss.push('tarjetas','tiros','córners','histórico de partidos');
+ h+='<div class="f31"><div class="f31q"><div class="f31qt"><span>Datos disponibles para este partido</span><b>Limitada · '+na+' de 5</b></div><div class="f31qb"><i style="width:'+Math.round(na/5*100)+'%"></i></div><div class="note" style="margin:4px 0 0">Aquí hay '+(have.length?have.join(', '):'muy pocos datos')+' ('+(e.__goal?'GOAL API':'ESPN')+'). Faltan '+miss.join(', ')+': la estimación es menos fiable que en las ligas con ficha completa.</div></div>';
+ if(!P)return h+'<div class="note" style="margin:0 0 8px">Aún no hay datos suficientes de estos equipos para estimar el partido. No lo invento.</div></div>';
  var mx=Math.max(P.h,P.d,P.a),ks=[['Victoria local',P.h,hh.team.displayName],['Empate',P.d,'Ninguno gana'],['Victoria visitante',P.a,aa.team.displayName]];
  h+='<div class="f31g">';ks.forEach(function(k){h+='<div class="f31c'+(k[1]==mx?' top':'')+'"><div class="f31l">'+k[0]+'</div><div class="f31p">'+k[1].toFixed(1).replace('.',',')+'%</div><div class="f31n">'+esc(k[2])+'</div><div class="f31b"><i style="width:'+Math.round(k[1])+'%"></i></div></div>'});h+='</div>';
  var fh=P.h>=P.a,fv=fh?[hh,P.h,E&&E.lh,E&&E.la,aa]:[aa,P.a,E&&E.la,E&&E.lh,hh],kind=fv[1]>=60?'Favorito claro':fv[1]>=45?'Ligero favorito':'Partido abierto';
@@ -1435,17 +1436,17 @@ function sheetEx(e){var c=e.competitions[0],cp=c.competitors,hh=cp.filter(functi
  h+='<div class="f31w"><div class="f31wt">Por qué el modelo ve así el partido</div>';why.forEach(function(w){h+='<div class="f31wi"><i></i><span>'+w+'</span></div>'});h+='</div></div>';
  if(hasO)h+='<div class="card"><b style="font-size:13px">⚖️ Cuota justa (sin margen de la casa)</b><div style="display:flex;gap:6px;margin-top:6px">'+cellT2("1 "+hn,100/P.h,P.h/100,null)+cellT2("X",100/P.d,P.d/100,null)+cellT2("2 "+an,100/P.a,P.a/100,null)+'</div><div class="note">Cuotas de '+esc(P.src)+' (americanas: '+esc(mo(o,"home"))+' / '+esc(mo(o,"draw"))+' / '+esc(mo(o,"away"))+') con el margen quitado'+(o.overUnder?'. Línea de goles del mercado: '+String(o.overUnder).replace(".",","):'')+'.</div></div>';
  if(E){var lg2=M.__lg?M.__lg*2:null,mm=lg2!=null?"Media liga: <b>"+f2c(lg2)+"</b>":"Media liga: n/d";
-  h+='<div class="sec">Probabilidades clave</div><div class="kg">'+cx("Más de 2,5 goles",Math.round(E.o)+"%",E.o,"Estimación propia")+cx("Más de 1,5 goles",Math.round(E.o15)+"%",E.o15,"Estimación propia")+cx("Ambos marcan",Math.round(E.bt)+"%",E.bt,"Estimación propia","#ffb03a")+cx("Goles esperados",f2c(E.lh+E.la),(E.lh+E.la)/6*100,mm)+'</div><div class="note">Marcador más probable: <b>'+E.sc+'</b>. Probabilidades de goles: estimación propia con goles a favor y en contra de la tabla de ESPN. No hay datos de tarjetas, córners ni tiros.</div>'}
- h+='<div class="sec">Forma y tabla</div><div class="note">Datos de ESPN. V = victoria, E = empate, D = derrota (últimos 5).</div>';
- [[hh,H],[aa,A]].forEach(function(z){var x=z[0],s=z[1];h+='<div class="card"><div class="lg"><span>'+esc(x.team.displayName)+'</span><span>'+(s?s.rank+'º':'sin tabla')+'</span></div><div>'+fmx(x.form)+'</div>'+(s?'<div class="note" style="margin:6px 0 0">'+s.wins+'V · '+s.ties+'E · '+s.losses+'D en '+s.gamesPlayed+' partidos · goles '+s.pointsFor+'-'+s.pointsAgainst+'</div>':'')+'</div>'});
+  h+='<div class="sec">Probabilidades clave</div><div class="kg">'+cx("Más de 2,5 goles",Math.round(E.o)+"%",E.o,"Estimación propia")+cx("Más de 1,5 goles",Math.round(E.o15)+"%",E.o15,"Estimación propia")+cx("Ambos marcan",Math.round(E.bt)+"%",E.bt,"Estimación propia","#ffb03a")+cx("Goles esperados",f2c(E.lh+E.la),(E.lh+E.la)/6*100,mm)+'</div><div class="note">Marcador más probable: <b>'+E.sc+'</b>. Probabilidades de goles: estimación propia con goles a favor y en contra de la tabla. No hay datos de tarjetas, córners ni tiros.</div>'}
+ h+='<div class="sec">Forma y tabla</div><div class="note">Datos de '+(e.__goal?'GOAL API':'ESPN')+'. V = victoria, E = empate, D = derrota (últimos 5).</div>';
+ [[hh,H],[aa,A]].forEach(function(z){var x=z[0],s=z[1];h+='<div class="card"><div class="lg"><span>'+esc(x.team.displayName)+'</span><span>'+(s?(s.rank?s.rank+'º':'sin clasificación oficial'):'sin tabla')+'</span></div><div>'+fmx(x.form)+'</div>'+(s?'<div class="note" style="margin:6px 0 0">'+s.wins+'V · '+s.ties+'E · '+s.losses+'D en '+s.gamesPlayed+' partidos · goles '+s.pointsFor+'-'+s.pointsAgainst+'</div>':'')+'</div>'});
  return h}
 var prior=render;
 render=function(){if(S.tab!="amer")S.exSel=null;
  if(S.tab=="amer"&&S.exSel&&EX.by[S.exSel]&&!S.sel){document.getElementById("days").style.display="none";[].forEach.call(document.querySelectorAll("#nav div"),function(x){x.className=x.dataset.t==S.tab?"on":""});document.getElementById("main").innerHTML=sheetEx(EX.by[S.exSel]);return}
  prior();if(S.tab!="amer"||S.sel)return;
- loadEx(S.day);var R=EX.sc[S.day],ev=[],seen={};R.ev.forEach(function(e){if(seen[e.id]||dayOf(e.date)!=S.day)return;seen[e.id]=1;ev.push(e)});
- ev.sort(function(a,b){return a.__lg==b.__lg?(a.date<b.date?-1:1):(SL.map(function(x){return x[1]}).indexOf(a.__lg)-SL.map(function(x){return x[1]}).indexOf(b.__lg))});
- var h='<div class="sec">Más ligas de América ('+ev.length+')</div><div class="note">Fuente ESPN (la fuente de siempre no cubre estas ligas): calendario, forma y tabla. 1X2 con cuotas de mercado cuando las hay; si no, estimación propia con los goles de la tabla, marcada como estimación. Sin estadísticas por jugador.</div>';
+ loadEx(S.day);try{window.__gi&&window.__gi(S.day)}catch(x){}var R=EX.sc[S.day],ev=[],seen={};R.ev.forEach(function(e){if(seen[e.id]||dayOf(e.date)!=S.day)return;seen[e.id]=1;ev.push(e)});
+ ev.sort(function(a,b){return a.__lg==b.__lg?(a.date<b.date?-1:1):(function(i){return i<0?99:i})(SL.map(function(x){return x[1]}).indexOf(a.__lg))-(function(i){return i<0?99:i})(SL.map(function(x){return x[1]}).indexOf(b.__lg))+(a.__lg<b.__lg?-.5:.5)});
+ var h='<div class="sec">Más ligas de América ('+ev.length+')</div><div class="note">Fuente ESPN y GOAL API (la fuente de siempre no cubre estas ligas): calendario, forma y tabla. 1X2 con cuotas de mercado cuando las hay; si no, estimación propia con los goles de la tabla, marcada como estimación. Sin estadísticas por jugador.</div>';
  if(R.n>0&&!ev.length)h+='<div class="empty">Cargando…</div>';else if(!ev.length)h+='<div class="empty">No hay partidos de estas ligas este día.</div>';
  var last='';
  ev.forEach(function(e){var c=e.competitions[0],cp=c.competitors,hh=cp.filter(function(x){return x.homeAway=="home"})[0],aa=cp.filter(function(x){return x.homeAway=="away"})[0];if(!hh||!aa)return;
@@ -1792,4 +1793,23 @@ detailV=function(){var h=priorDetailV44();
 })();
 </script>
 
+<script>
+/* v45 (aditivo): Jamaica Premier League, Aruba Division di Honor, Copa de Uruguay y Paulista sub-20 dentro del bloque "Más ligas de América".
+   Fuente GOAL API a través del servidor intermediario (la clave no está en la app). Se convierten al mismo formato que usa el bloque de ESPN,
+   así que la lista y la ficha son las mismas. Sin tarjetas, tiros, córners ni cuotas: no se inventan. Nada anterior se modifica. Vuelta atrás: index-v44.html */
+(function(){
+var GL={st:0,data:null};
+function conv(L,e){var live=e.s=="LIVE"||e.s=="INPLAY",post=e.s=="FINISHED",state=post?"post":(live?"in":"pre");
+ function tm(x,ha,score,f){return {homeAway:ha,score:score==null?"":String(score),form:f||"",team:{id:String(x.id),displayName:x.n,logo:x.b||""}}}
+ var note=e.stg&&/final|semi|cuartos|quarter|octavos/i.test(e.rd||"")?e.rd:(e.rd&&/^\d+$/.test(String(e.rd))?"Jornada "+e.rd:(e.rd||""));
+ return {id:"g_"+e.id,date:e.t,__lg:L.name,__sl:"goal-"+L.k,__goal:1,season:{slug:""},
+  status:{type:{state:state,description:post?"Final":(live?"En juego":"Programado"),shortDetail:post?"Final":(live?"En juego":"Programado")}},
+  competitions:[{notes:note?[{text:note}]:[],odds:[],competitors:[tm(e.h,"home",e.hs,(L.form||{})[e.h.id]),tm(e.a,"away",e.as,(L.form||{})[e.a.id])]}]}}
+function stats(L){var m={},tg=0,tp=0;Object.keys(L.stats||{}).forEach(function(id){var s=L.stats[id];m[id]=s;tg+=s.pointsFor;tp+=s.gamesPlayed});m.__lg=tp?tg/tp:1.3;return m}
+function load(){if(GL.st)return;GL.st=1;get(PX+"/v45/goal/all",function(ok,t){try{if(ok){GL.data=JSON.parse(t);var E=window.__EX;GL.data.leagues.forEach(function(L){E.st["goal-"+L.k]=stats(L)});GL.st=2;if(S.tab=="amer"&&!S.sel&&!S.exSel)render();return}}catch(x){}GL.st=0;GL.t=Date.now()})}
+window.__gi=function(day){var E=window.__EX;if(!GL.data){if(!GL.st&&Date.now()-(GL.t||0)>18e4)load();return}
+ var R=E.sc[day];if(!R)return;var have={};R.ev.forEach(function(e){have[e.id]=1});
+ GL.data.leagues.forEach(function(L){(L.events||[]).forEach(function(e){if(dayOf(e.t)!=day)return;var c=conv(L,e);if(have[c.id])return;have[c.id]=1;R.ev.push(c);E.by[c.id]=c})})}
+})();
+</script>
 </body></html>
