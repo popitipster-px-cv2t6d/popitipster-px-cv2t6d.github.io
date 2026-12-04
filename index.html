@@ -1812,4 +1812,79 @@ window.__gi=function(day){var E=window.__EX;if(!GL.data){if(!GL.st&&Date.now()-(
  GL.data.leagues.forEach(function(L){(L.events||[]).forEach(function(e){if(dayOf(e.t)!=day)return;var c=conv(L,e);if(have[c.id])return;have[c.id]=1;R.ev.push(c);E.by[c.id]=c})})}
 })();
 </script>
+<script>
+/* v46 (aditivo): pestaña "Filtros" (estilo Advanced Stats de Golden Chat, con datos propios): eliges día, ligas, criterio y franja horaria
+   y lista solo los partidos que pasan el umbral (80% por defecto). Usa los mismos partidos y probabilidades de siempre; no cambia nada anterior.
+   Vuelta atrás: index-v45.html */
+(function(){
+var CR=[
+ ["o05ht","Más de 0,5 goles 1ª parte","est"],["o15","Más de 1,5 goles"],["o25","Más de 2,5 goles"],["o35","Más de 3,5 goles"],
+ ["u25","Menos de 2,5 goles"],["u35","Menos de 3,5 goles"],["by","Ambos marcan"],["bn","No marcan ambos"],
+ ["h","Gana el local"],["a","Gana el visitante"],["1x","Local o empate (1X)"],["x2","Empate o visitante (X2)"],["12","Sin empate (12)"],
+ ["c85","Más de 8,5 córners"],["c95","Más de 9,5 córners"],["c105","Más de 10,5 córners"],["cu95","Menos de 9,5 córners"]];
+var WIN=[["0","Todo"],["3","3 h"],["6","6 h"],["12","12 h"],["live","● En vivo"]];
+var F=S.f46=S.f46||{};try{var sv=JSON.parse(localStorage.f46||"{}");for(var k in sv)if(F[k]===undefined)F[k]=sv[k]}catch(e){}
+F.cr=F.cr||"o15";F.th=F.th||80;F.win=F.win||"0";F.off=F.off||{};F.open=!!F.open;
+function save(){try{localStorage.f46=JSON.stringify({cr:F.cr,th:F.th,win:F.win,off:F.off})}catch(e){}}
+function pct(p,k){var m=p.markets,r=m.match_result,o=m.over_under,b=m.btts,c=m.corners,x=m.expected_goals,v=null;
+ try{
+ if(k=="o05ht"){if(x&&x.home!=null&&x.away!=null)v=(1-Math.exp(-.45*(x.home+x.away)))*100}
+ else if(k=="o15"){if(o)v=o.prob_over_15}else if(k=="o25"){if(o)v=o.prob_over_25}else if(k=="o35"){if(o)v=o.prob_over_35}
+ else if(k=="u25"){if(o)v=100-o.prob_over_25}else if(k=="u35"){if(o)v=100-o.prob_over_35}
+ else if(k=="by"){if(b)v=b.prob_yes}else if(k=="bn"){if(b)v=100-b.prob_yes}
+ else if(k=="h"){if(r)v=r.prob_home}else if(k=="a"){if(r)v=r.prob_away}
+ else if(k=="1x"){if(r)v=r.prob_home+r.prob_draw}else if(k=="x2"){if(r)v=r.prob_draw+r.prob_away}else if(k=="12"){if(r)v=100-r.prob_draw}
+ else if(k=="c85"){if(c)v=c.prob_over_85}else if(k=="c95"){if(c)v=c.prob_over_95}else if(k=="c105"){if(c)v=c.prob_over_105}else if(k=="cu95"){if(c)v=100-c.prob_over_95}
+ }catch(e){v=null}
+ return typeof v=="number"&&isFinite(v)?Math.max(0,Math.min(100,v)):null}
+function isLive(p){var s=p.event.status;return !!s&&s!="notstarted"&&s!="finished"&&s!="postponed"&&s!="cancelled"&&new Date(p.event.event_date).getTime()<=Date.now()}
+function fmt(v){return v.toFixed(2).replace(".",",")+"%"}
+var nav=document.getElementById("nav");
+if(nav&&!nav.querySelector('[data-t="fil46"]')){var nd=document.createElement("div");nd.dataset.t="fil46";nd.textContent="Filtros";var par=nav.querySelector('[data-t="par"]');if(par&&par.nextSibling)nav.insertBefore(nd,par.nextSibling);else nav.appendChild(nd)}
+var prior46=render;
+render=function(){
+ if(S.tab!="fil46"||S.sel)return prior46();
+ var dh="";days().forEach(function(d){dh+='<div class="day'+(d.k==S.day?" on":"")+'" data-d="'+d.k+'">'+d.n+'<b>'+d.d+'</b></div>'});var dEl=document.getElementById("days");dEl.innerHTML=dh;dEl.style.display="flex";
+ [].forEach.call(document.querySelectorAll("#nav div"),function(x){x.className=x.dataset.t==S.tab?"on":""});
+ var act=nav.querySelector('[data-t="fil46"]');if(act)act.scrollIntoView({block:"nearest",inline:"nearest"});
+ var isToday=S.day==ymd(new Date());
+ var D=(S.preds||[]).filter(function(p){return dayOf(p.event.event_date)==S.day});
+ var LG={};D.forEach(function(p){var n=p.event.league_name;LG[n]=(LG[n]||0)+1});
+ var names=Object.keys(LG).sort(lcmp);
+ function offL(n){return F.off[n]===undefined?!!S.off[n]:F.off[n]}
+ var on=names.filter(function(n){return !offL(n)});
+ var h='<div class="sec">Filtros</div><div class="note">Elige el día arriba, las ligas, un criterio y una franja. Solo salen los partidos que pasan del umbral.</div>';
+ h+='<div class="sec" style="margin-top:12px">1 · Ligas</div><div class="mch"><span class="tg'+(F.open?" on":"")+'" data-f46="lg">'+on.length+' de '+names.length+' ligas '+(F.open?"▲":"▼")+'</span></div>';
+ if(F.open){h+='<div class="chips" style="margin-top:8px"><span class="tg" data-f46="all">Todas</span><span class="tg" data-f46="none">Ninguna</span>';
+  names.forEach(function(n){h+='<span class="tg'+(offL(n)?"":" on")+'" data-f46n="'+esc(n)+'">'+esc(n)+' · '+LG[n]+'</span>'});h+='</div>'}
+ h+='<div class="sec" style="margin-top:12px">2 · Criterio</div><div class="chips" style="margin-top:6px">';
+ CR.forEach(function(c){h+='<span class="tg'+(F.cr==c[0]?" on":"")+'" data-f46c="'+c[0]+'">'+c[1]+'</span>'});h+='</div>';
+ if(isToday){h+='<div class="sec" style="margin-top:12px">3 · Franja</div><div class="chips" style="margin-top:6px">';
+  WIN.forEach(function(w){h+='<span class="tg'+(F.win==w[0]?" on":"")+'" data-f46w="'+w[0]+'">'+w[1]+'</span>'});h+='</div>'}
+ h+='<div class="sec" style="margin-top:12px">'+(isToday?"4":"3")+' · Umbral mínimo</div><div class="chips" style="margin-top:6px">';
+ [60,70,75,80,85,90].forEach(function(t){h+='<span class="tg'+(F.th==t?" on":"")+'" data-f46t="'+t+'">'+t+'%</span>'});h+='</div>';
+ var cname=CR.filter(function(c){return c[0]==F.cr})[0],est=cname[2]=="est";
+ var P=D.filter(function(p){return !offL(p.event.league_name)});
+ var win=isToday?F.win:"0",lim=Date.now()+(win!="0"&&win!="live"?win*3600e3:0);
+ if(win=="live")P=P.filter(isLive);else if(win!="0")P=P.filter(function(p){var t=new Date(p.event.event_date).getTime();return t>=Date.now()-60000&&t<=lim});
+ var R=[],nod=0;P.forEach(function(p){var v=pct(p,F.cr);if(v==null){nod++;return}if(v>=F.th)R.push({p:p,v:v})});
+ R.sort(function(a,b){return b.v-a.v||(a.p.event.event_date<b.p.event.event_date?-1:1)});
+ h+='<div class="sec">'+esc(cname[1])+' · '+R.length+' de '+P.length+' partidos</div>';
+ if(est)h+='<div class="note">Estimación propia a partir de los goles esperados (aprox. 45% de los goles llegan en la 1ª parte). No es un dato del proveedor.</div>';
+ if(!R.length){h+='<div class="empty">'+(S.loading?"Cargando…":(P.length?"Ningún partido pasa del "+F.th+"%. Prueba con otro criterio o baja el umbral.":(win=="live"?"No hay partidos en juego ahora.":"No hay partidos con estas ligas y esta franja.")))+'</div>'}
+ R.forEach(function(x){var e=x.p.event,col=x.v>=90?"var(--lime)":(x.v>=80?"#8fd14f":"#e7ecd8");
+  h+='<div class="card" data-f46m="'+e.id+'" style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><div class="lg"><span>'+esc(e.league_name)+'</span><span>'+hhmm(e.event_date)+'</span></div><div class="teams" style="margin:6px 0 6px">'+esc(e.home_team)+' <span style="color:var(--mut)">vs</span> '+esc(e.away_team)+'</div><div class="bar"><i class="b1" style="width:'+x.v+'%;background:'+col+'"></i></div></div><div style="text-align:center;min-width:76px"><div class="big" style="font-size:22px;color:'+col+'">'+fmt(x.v)+'</div><div style="font-size:11px;color:var(--mut)">'+esc(cname[1])+'</div></div></div>'});
+ if(nod)h+='<div class="note">'+nod+' partidos sin dato para este criterio no se muestran.</div>';
+ h+='<div class="note">Son porcentajes del modelo a partir de la forma reciente, no una garantía. El umbral es solo un primer filtro.</div>';
+ document.getElementById("main").innerHTML=h};
+document.addEventListener("click",function(ev){var t=ev.target.closest("[data-f46],[data-f46n],[data-f46c],[data-f46w],[data-f46t],[data-f46m]");if(!t||S.tab!="fil46")return;
+ var d=t.dataset;
+ if(d.f46m){openMatch(d.f46m);return}
+ if(d.f46=="lg")F.open=!F.open;
+ else if(d.f46=="all"||d.f46=="none"){var D=(S.preds||[]).filter(function(p){return dayOf(p.event.event_date)==S.day});D.forEach(function(p){F.off[p.event.league_name]=d.f46=="none"})}
+ else if(d.f46n!==undefined){var n=d.f46n,cur0=F.off[n]===undefined?!!S.off[n]:F.off[n];F.off[n]=!cur0}
+ else if(d.f46c)F.cr=d.f46c;else if(d.f46w)F.win=d.f46w;else if(d.f46t)F.th=+d.f46t;
+ save();render()});
+})();
+</script>
 </body></html>
