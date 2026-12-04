@@ -2160,6 +2160,7 @@ function V(){auto();setTimeout(function(){try{if(typeof settleRun=='function')se
   h+='<div class="row" style="margin-top:8px"><a class="bk33m" style="color:var(--mut)" data-r48="reset">Borrar el reto y empezar de cero</a></div></div>'}
  return h+note()}
 function note(){return '<div class="card"><div class="note">Ojo: ninguna apuesta es segura. Acertar 4 seguidas a cuota ~2,00 pasa unas 6 de cada 100 veces. El reto no mejora los pronósticos, solo ordena el riesgo. Las probabilidades son estimaciones propias, no cuotas de casas. Aquí no hay dinero real: todo se guarda solo en este dispositivo.</div></div>'}
+window.R48fn={cands:cands,pickA:pickA,pickB:pickB};
 function mk(c){return {legs:c.L||[c],pj:c.pj||c.p,id:'r'+Date.now()}}
 document.addEventListener('click',function(ev){var t=ev.target.closest('[data-r48]');if(!t)return;ev.preventDefault();var a=t.dataset.r48,r=ld();
  if(a=='start'){var v=parseFloat(String(document.getElementById('r48base').value).replace(',','.'));if(!v||v<=0)return;sv({base:v,n:1,step:0,streak:0,best:0,broken:0,pl:0,done:0,fail:0,moves:[],hist:[],cur:null});render();return}
@@ -2178,6 +2179,26 @@ render=function(){if(S.tab!='reto48')return prior48();
  document.getElementById('main').innerHTML=V();
  var on=document.querySelector('#nav div.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})};
 try{if(location.hash=='#reto'){S.tab='reto48';try{localStorage.tab='reto48'}catch(e){}}}catch(e){}
+})();
+</script>
+<script>
+/* v49: pestaña Combinada: propuesta de hoy con el mismo diseño que el Reto (misma selección). Aditivo: la pestaña original queda debajo sin tocar. Sin dinero real. */
+(function(){
+var prior49=comb;
+function fo(p){return (100/p).toFixed(2).replace('.',',')}
+comb=function(P){
+ var old=prior49(P),h='';
+ try{var F=window.R48fn,C=F.cands(),A=F.pickA(C),B=F.pickB(C);
+  h+='<div class="sec">Apuesta de hoy del reto</div>';
+  if(!A&&!B)h+='<div class="card"><div class="note">Ahora mismo no hay ningún partido que cumpla las condiciones (competición importante, modelo completo y probabilidad adecuada en las próximas 30 horas). La app no se inventa uno: vuelve más tarde.</div></div>';
+  if(A)h+='<div class="card"><div class="lg"><span>Opción A · un partido decisivo</span><span>cuota justa '+fo(A.p)+'</span></div><div class="row" style="margin-top:6px"><div><b style="font-size:16px">'+esc(A.n)+'</b><div class="sub33">'+esc(A.h)+' – '+esc(A.a)+' · '+esc(A.lg)+' · '+hhmm(A.d)+' · modelo '+Math.round(A.p)+'%</div></div></div><div class="note" style="margin-top:8px">Competición importante, modelo completo disponible (goles, ambos marcan, córners) y la selección más probable con cuota justa entre 1,55 y 2,20.</div><div class="row" style="margin-top:8px"><a class="btn" style="margin:0;flex:1;text-align:center" data-c49="reto">Ver en el Reto</a></div></div>';
+  if(B){h+='<div class="card"><div class="lg"><span>Opción B · combinada de '+B.L.length+'</span><span>cuota justa '+fo(B.pj)+'</span></div>';
+   B.L.forEach(function(l){h+='<div class="leg"><span>'+esc(l.n)+'<div class="sub33">'+esc(l.h)+' – '+esc(l.a)+' · '+hhmm(l.d)+'</div></span><b>'+Math.round(l.p)+'%</b></div>'});
+   h+='<div class="sub33" style="margin-top:6px">Probabilidad conjunta del modelo: '+Math.round(B.pj)+'% (se multiplican las de cada partido, por eso baja). Cuantos más partidos, menos probable.</div><div class="row" style="margin-top:8px"><a class="btn" style="margin:0;flex:1;text-align:center" data-c49="reto">Ver en el Reto</a></div></div>'}
+  h+='<div class="card"><div class="note">Ninguna apuesta es segura, ni sola ni combinada.</div></div>'
+ }catch(e){h=''}
+ return h+old};
+document.addEventListener('click',function(ev){var t=ev.target.closest('[data-c49]');if(!t)return;ev.preventDefault();S.tab='reto48';try{localStorage.tab='reto48'}catch(e){}render();window.scrollTo(0,0)});
 })();
 </script>
 </body></html>
