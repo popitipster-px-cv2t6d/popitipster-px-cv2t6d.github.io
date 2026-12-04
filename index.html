@@ -2201,4 +2201,50 @@ comb=function(P){
 document.addEventListener('click',function(ev){var t=ev.target.closest('[data-c49]');if(!t)return;ev.preventDefault();S.tab='reto48';try{localStorage.tab='reto48'}catch(e){}render();window.scrollTo(0,0)});
 })();
 </script>
+<style>
+.c50g{display:grid;gap:8px;margin-bottom:4px}
+.c50p{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;background:var(--card2);border:1px solid #2c3a31;border-radius:14px;padding:10px 12px;position:relative;overflow:hidden}
+.c50p:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--lv)}
+.c50ic{width:22px;height:30px;border-radius:4px;background:linear-gradient(160deg,#ffe066,#f2b705);box-shadow:0 2px 6px rgba(0,0,0,.45);transform:rotate(-8deg);margin-left:4px}
+.c50ic.r{background:linear-gradient(160deg,#ff7a6e,#d6382b)}
+.c50n{font-size:14px;font-weight:700;line-height:1.2}
+.c50s{font-size:11px;color:var(--mut);margin-top:2px;line-height:1.3}
+.c50v{text-align:right}
+.c50v b{display:block;font-size:22px;line-height:1;color:var(--lv)}
+.c50v span{display:inline-block;margin-top:4px;font-size:10px;font-weight:800;letter-spacing:.4px;padding:2px 7px;border-radius:999px;background:var(--lv);color:#0b0d0c}
+.c50b{grid-column:1/4;height:7px;border-radius:99px;background:#121a15;overflow:hidden;margin-top:2px}
+.c50b i{display:block;height:100%;border-radius:99px;background:var(--lv)}
+.c50k{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.c50k span{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:99px;border:1px solid var(--lv);color:var(--lv)}
+</style>
+<script>
+/* v50: Jugadores con más riesgo de tarjeta (fútbol). Aditivo: se añade al final de la pestaña Jugadores; nada anterior cambia. Estimación propia, sin dinero real. */
+(function(){
+var prior50=playersV;
+function pct(v){return Math.round(v*100)}
+function lv(p){return p>=.30?['#ff5d52','ALTO']:(p>=.20?['#f2b705','MEDIO']:['#3ddc5a','BAJO'])}
+function cards50(e){
+ var z,fr=1,frTxt='';
+ try{if(typeof ref33load=='function')ref33load(e.id)}catch(x){}
+ z=S.ref33&&S.ref33[e.id];
+ if(z&&z.st=='ok'&&z.ay&&z.by){fr=Math.max(.8,Math.min(1.25,z.ay/z.by));frTxt=' El árbitro pita '+(z.ay>z.by*1.1?'más':(z.ay<z.by*.9?'menos':'como la media'))+' tarjetas que la media de la liga (muestra de '+z.n+' partidos): ajuste ×'+fr.toFixed(2).replace('.',',')+'.'}
+ var h='<div class="sec">Jugadores con riesgo de tarjeta</div><div class="c50k"><span style="--lv:#ff5d52">ALTO desde 30%</span><span style="--lv:#f2b705">MEDIO 20-30%</span><span style="--lv:#3ddc5a">BAJO menos de 20%</span></div>';
+ [[e.home_team,e.home_team_id],[e.away_team,e.away_team_id]].forEach(function(t){
+  var T=S.pl[t[1]];h+='<div class="lgh">'+esc(t[0]).toUpperCase()+'</div>';
+  if(!T||!T.sq){h+='<div class="empty">Cargando…</div>';return}
+  var C=[];T.sq.forEach(function(x){var a=T.st[x.id];if(!a||!a.rows)return;var rs=a.rows.filter(function(r){return r.minutes_played>0}).slice(0,10);if(rs.length<4)return;
+   var y=0,rd=0,mn=0;rs.forEach(function(r){y+=r.yellow_card||0;rd+=r.red_card||0;mn+=r.minutes_played||0});
+   var lam=(y+rd+0.12*4)/(rs.length+4),p=1-Math.exp(-lam*fr);
+   C.push({x:x,n:rs.length,y:y,rd:rd,avgm:mn/rs.length,p:p,av:x.availability})});
+  C.sort(function(a,b){return b.p-a.p});
+  if(!C.length){h+='<div class="card"><div class="note" style="margin:0">'+(T.n<T.tot?'Cargando jugadores…':'Sin datos de jugadores de esta competición en la fuente gratuita para este equipo (mínimo 4 partidos con minutos).')+'</div></div>';return}
+  h+='<div class="c50g">';
+  C.slice(0,5).forEach(function(c){var L=lv(c.p),flag=c.av&&c.av!='available'?' <span style="color:#ff9b52;font-size:10px">('+(c.av=='doubtful'?'duda':(c.av=='suspended'?'sancionado':'baja'))+')</span>':'';
+   h+='<div class="c50p" style="--lv:'+L[0]+'"><div class="c50ic'+(c.rd?' r':'')+'"></div><div><div class="c50n">'+esc(c.x.short_name||c.x.name)+flag+'</div><div class="c50s">'+c.y+' amarilla'+(c.y==1?'':'s')+(c.rd?' y '+c.rd+' roja'+(c.rd==1?'':'s'):'')+' en sus últimos '+c.n+' partidos de esta competición · media '+Math.round(c.avgm)+' min</div></div><div class="c50v"><b>'+pct(c.p)+'%</b><span>'+L[1]+'</span></div><div class="c50b"><i style="width:'+Math.min(100,Math.round(c.p/0.5*100))+'%"></i></div></div>'});
+  h+='</div>'});
+ h+='<div class="card"><div class="note" style="margin:0">Probabilidad propia de que el jugador vea una tarjeta (amarilla o roja) si juega: sale de sus tarjetas por partido en esta competición (hasta los últimos 10 con minutos), mezcladas con una media típica de 0,12 por partido para que pocos datos no den cifras locas.'+frTxt+' Datos reales de BSD. No sabe si será titular ni cuánto jugará, ni el rival directo de cada uno. Es orientativo: ninguna es segura y las cifras suelen ser bajas porque ver tarjeta es poco habitual. La barra llena equivale a 50%.</div></div>';
+ return h}
+playersV=function(e){var h=prior50(e);try{return h+cards50(e)}catch(x){return h}};
+})();
+</script>
 </body></html>
