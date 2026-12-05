@@ -2363,22 +2363,26 @@ var cs={};
 function ensure(P){P.forEach(function(p){var id=p.event.id;if(cs[id]!==undefined)return;cs[id]=null;try{computeStats(p,function(c){cs[id]=c||false;sched()})}catch(e){cs[id]=false}})}
 var tm=0;function sched(){clearTimeout(tm);tm=setTimeout(function(){if(S.tab=="fan"&&!S.sel)render()},400)}
 /* capitanes */
-function loadCap(p){var id=p.event.id;if(FAN.ld[id])return;FAN.ld[id]={n:0,tot:2,sides:{}};var e=p.event;
+function cget(id){try{var c=JSON.parse(localStorage.fan55||"{}")[id];if(c&&Date.now()-c.t<3*3600e3)return c.s}catch(e){}return null}
+function csave(id){try{var d=FAN.ld[id],c=JSON.parse(localStorage.fan55||"{}"),k;if(!d||!d.sides[0]||!d.sides[1]||!(d.sides[0].pl.length||d.sides[1].pl.length))return;c[id]={t:Date.now(),s:d.sides};for(k in c)if(Date.now()-c[k].t>3*3600e3)delete c[k];localStorage.fan55=JSON.stringify(c)}catch(e){}}
+function capDone(id){var d=FAN.ld[id];d.n++;if(d.n>=2&&!d.to)csave(id)}
+function loadCap(p){var id=p.event.id;if(FAN.ld[id])return;var C=cget(id);if(C){FAN.ld[id]={n:2,tot:2,sides:C};return}var D=FAN.ld[id]={n:0,tot:2,sides:{},t:Date.now()};setTimeout(function(){if(D.n<2){D.to=1;D.n=2;sched()}},40000);var e=p.event;
  [[e.home_team_id,0],[e.away_team_id,1]].forEach(function(z){var tid=z[0],side=z[1];var o=FAN.ld[id].sides[side]={tid:tid,pl:[],inj:[],tot:0,n:0};
   getR(API+"teams/"+tid+"/squad/",function(ok,r){var sq=[];try{sq=ok?JSON.parse(r).players||[]:[]}catch(x){}
    sq.forEach(function(x){if(x.availability=="injured")o.inj.push(x.short_name||x.name)});
    var ps=sq.filter(function(x){return x.position!="G"&&x.availability!="injured"}).sort(function(a,b){return (b.last_played_at||"")>(a.last_played_at||"")?1:-1}).slice(0,16).sort(function(a,b){return (b.apps_365d||0)-(a.apps_365d||0)}).slice(0,10);
-   o.tot=ps.length;if(!ps.length){FAN.ld[id].n++;sched();return}
+   o.tot=ps.length;if(!ps.length){capDone(id);sched();return}
    ps.forEach(function(x){getR(API+"players/"+x.id+"/stats/?league_id="+e.league_id+"&team_id="+tid+"&limit=10",function(ok2,r2){try{if(ok2){var rows=(JSON.parse(r2).results||[]).filter(function(z){return z.minutes_played>0}).slice(0,8);if(rows.length>=3){var m=0,g=0,st=0,sh=0,rt=0,rn=0,mv=null,yc=0;rows.forEach(function(z){yc+=z.yellow_card||0;m+=z.minutes_played;g+=z.goals||0;st+=z.shots_on_target||0;sh+=z.total_shots||0;if(z.bsd_rating){rt+=z.bsd_rating;rn++}if(mv==null&&z.market_value_eur)mv=z.market_value_eur});
      o.pl.push({n:x.short_name||x.name,pos:x.position,pj:rows.length,m:m,g:g,st:st,sh:sh,rt:rn?rt/rn:null,mv:mv,yc:yc})}}}catch(x2){}
-     o.n++;if(o.n>=o.tot){FAN.ld[id].n++;}sched()})})})})}
+     o.n++;if(o.n>=o.tot){capDone(id)}sched()})})})})}
 function capList(p){var d=FAN.ld[p.event.id];if(!d||d.n<2)return null;var xs=[p.markets.expected_goals.home,p.markets.expected_goals.away],L=[];
  [0,1].forEach(function(s){var o=d.sides[s],name=s?p.event.away_team:p.event.home_team;o.pl.forEach(function(q){var m90=q.m/90,g90=q.g/m90,s90=q.st/m90;var l90=.5*g90+.5*s90*.3;var share=Math.min(1,q.m/q.pj/90);var lam=l90*share*(xs[s]/1.4);L.push({n:q.n,t:name,pos:q.pos,p:100*(1-Math.exp(-lam)),rt:q.rt,mv:q.mv,g:q.g,pj:q.pj,st:q.st,sh:q.sh,g90:g90,s90:s90,mn:q.m/q.pj,yc:q.yc})})});
  L.sort(function(a,b){return b.p-a.p});return L}
 function mv(v){return v?(v>=1e6?c1(v/1e6)+" M€":Math.round(v/1e3)+" k€"):""}
+function autoCap(P){if(FAN.auto)return;FAN.auto=1;var Q=P.slice(0,8).filter(function(p){return !FAN.ld[p.event.id]});(function nx(){var p=Q.shift();if(!p)return;loadCap(p);sched();var t0=0,iv=setInterval(function(){var d=FAN.ld[p.event.id];if(!d||d.n>=2||++t0>45){clearInterval(iv);nx()}},700)})()}
 function view(){var P=ms(),h='<div class="sec">Fantasy · LaLiga</div><div class="note" style="margin:0 0 8px">Ideas tipo Biwenger y Comunio con datos gratis de la fuente. Todo son estimaciones, ninguna apuesta es segura.</div>';
  if(!P.length)return h+'<div class="empty">'+(S.loading?"Cargando…":"No hay partidos de LaLiga en los próximos días.")+'</div>';
- ensure(P);
+ ensure(P);autoCap(P);
  /* 1 porteria a cero */
  var T=[],seen={};P.forEach(function(p){var e=p.event,x=p.markets.expected_goals;[[e.home_team,x.away,"vs "+e.away_team+" · local",x.home],[e.away_team,x.home,"en "+e.home_team+" · visitante",x.away]].forEach(function(z){if(seen[z[0]])return;seen[z[0]]=1;T.push({n:z[0],v:100*Math.exp(-z[1]),x:z[1],s:z[2],g:z[3],p2:100*(1-Math.exp(-z[1])*(1+z[1]))})})});
  T.sort(function(a,b){return b.v-a.v});
@@ -2398,12 +2402,13 @@ function view(){var P=ms(),h='<div class="sec">Fantasy · LaLiga</div><div class
  h+=card("🟨 Disciplina: partidos calientes","Qué partidos tienen más tarjetas esperadas, ordenados de más a menos. Útil para evitar jugadores con riesgo de amarilla o buscar tarjetas.",dh+(pend&&D.length?'<div class="note" style="margin-top:6px">Faltan '+pend+' partidos por calcular…</div>':''),"<b>Cómo leerlo:</b> la casilla grande es el total de amarillas esperadas en el partido; las otras dos, lo que aporta cada equipo. Verde intenso = más tarjetas, rojo = pocas. Salen de la media de las últimas jornadas de cada equipo. Estimación.");
  /* 4 capitan */
  var ch="",any=0,todo=0;P.slice(0,8).forEach(function(p){var e=p.event,d=FAN.ld[e.id],L=capList(p);if(!d)todo++;ch+='<div style="border-top:1px solid rgba(255,255,255,.07);padding:8px 0"><div style="display:flex;justify-content:space-between;align-items:center;font-size:12px"><b>'+esc(e.home_team)+' - '+esc(e.away_team)+'</b>';
-  if(L){any=1;ch+='<span class="note" style="margin:0">'+when(p)+'</span></div>'+grid(L.slice(0,4).map(function(q){return tile(q.n,pc(q.p),esc(q.t)+" · "+({D:"defensa",M:"centrocampista",F:"delantero"}[q.pos]||q.pos)+"<br>"+q.g+" goles, "+q.st+" tiros a puerta en "+q.pj+" partidos"+(q.rt?"<br>nota media "+c1(q.rt):"")+(q.mv?" · valor "+mv(q.mv):""),(q.p-22)/18)}),2);
-   var inj=[];[0,1].forEach(function(s2){(d.sides[s2].inj||[]).forEach(function(n){inj.push(n)})});ch+='<div class="note" style="margin:4px 0 0">Bajas ('+inj.length+'): '+(inj.length?esc(inj.slice(0,8).join(", "))+(inj.length>8?"…":""):"ninguna registrada")+'</div>'}
-  else if(d){ch+='<span class="note" style="margin:0">Calculando jugadores…</span></div>'}
-  else{ch+='<span class="btn" data-fan="'+e.id+'" style="margin:0;padding:6px 12px">Ver capitanes</span></div>'}
+  if(L&&L.length){any=1;ch+='<span class="note" style="margin:0">'+when(p)+'</span></div>'+grid(L.slice(0,4).map(function(q){return tile(q.n,pc(q.p),esc(q.t)+" · "+({D:"defensa",M:"centrocampista",F:"delantero"}[q.pos]||q.pos)+"<br>"+q.g+" goles, "+q.st+" tiros a puerta en "+q.pj+" partidos"+(q.rt?"<br>nota media "+c1(q.rt):"")+(q.mv?" · valor "+mv(q.mv):""),(q.p-22)/18)}),2);
+   var inj=[];[0,1].forEach(function(s2){(d.sides[s2].inj||[]).forEach(function(n){inj.push(n)})});ch+=(d.to?'<div class="note" style="margin:4px 0 0">Datos parciales: la fuente tardó demasiado. <span class="btn" data-fan-r="'+e.id+'" style="margin:0;padding:4px 10px">Reintentar</span></div>':'')+'<div class="note" style="margin:4px 0 0">Bajas ('+inj.length+'): '+(inj.length?esc(inj.slice(0,8).join(", "))+(inj.length>8?"…":""):"ninguna registrada")+'</div>'}
+  else if(d&&d.n>=2){ch+='<span class="btn" data-fan-r="'+e.id+'" style="margin:0;padding:6px 12px">Reintentar</span></div><div class="note" style="margin:4px 0 0">No se pudieron cargar los jugadores (la fuente tardó demasiado o está saturada). Prueba de nuevo en un minuto.</div>'}
+  else if(d){ch+='<span class="note" style="margin:0">Calculando jugadores… (hasta 40 s)</span></div>'}
+  else{ch+='<span class="note" style="margin:0">En cola…</span></div>'}
   ch+='</div>'});
- if(todo>1)ch='<div class="btn" data-fan="all" style="margin:0 0 6px;text-align:center">Calcular todos los partidos (tarda un minuto)</div>'+ch;
+ 
  h+=card("🎖️ Capitán de la jornada","Los jugadores con más opciones de marcar en cada partido, con su valor de mercado y las bajas de cada equipo.",ch,"<b>Cómo leerlo:</b> el porcentaje es la probabilidad de marcar al menos un gol. Se calcula con los goles y tiros a puerta por 90 minutos en sus últimos 8 partidos, ajustado por los goles esperados de su equipo y los minutos que juega. Verde = buena opción de capitán. Muestra pequeña: es una señal, no una certeza. No sabemos el once probable: mira si es titular.");
  return h}
 var prior=render;
@@ -2411,7 +2416,7 @@ render=function(){if(S.tab!="fan"||S.sel)return prior();
  var dEl=document.getElementById('days');dEl.style.display='none';
  [].forEach.call(document.querySelectorAll('#nav div'),function(x){x.className=x.dataset.t==S.tab?'on':''});
  document.getElementById('main').innerHTML=view()};
-document.addEventListener('click',function(ev){var t=ev.target.closest('[data-fan]');if(!t)return;var id=t.getAttribute('data-fan');if(id=='all'){ms().slice(0,8).forEach(function(p){loadCap(p)});render();return}var p=S.preds.filter(function(q){return String(q.event.id)==id})[0];if(p){loadCap(p);render()}});
+document.addEventListener('click',function(ev){var rt=ev.target.closest('[data-fan-r]');if(rt){var rid=rt.getAttribute('data-fan-r');var rp=S.preds.filter(function(q){return String(q.event.id)==rid})[0];if(rp){delete FAN.ld[rp.event.id];loadCap(rp);render()}return}var t=ev.target.closest('[data-fan]');if(!t)return;var id=t.getAttribute('data-fan');if(id=='all'){ms().slice(0,8).forEach(function(p){loadCap(p)});render();return}var p=S.preds.filter(function(q){return String(q.event.id)==id})[0];if(p){loadCap(p);render()}});
 window.__fan={loadCap:loadCap,ms:ms};
 })();
 
@@ -2458,5 +2463,14 @@ var prior=render;render=function(){prior();var M=document.getElementById("main")
 /* reinicio unico del Reto al pasar a esta version (a peticion de David). Solo borra el estado del Reto (clave reto48) una vez. */
 (function(){try{if(!localStorage.getItem('reto_reset55')){localStorage.removeItem('reto48');localStorage.setItem('reto_reset55','1')}}catch(e){}})();
 
+</script>
+<script>
+/* v56 arreglo: la actualizacion se atascaba. Si la carga falla (servidor dormido), reintenta sola cada pocos segundos en vez de esperar 3 minutos; si se queda colgada mas de 100 s la reinicia. */
+(function(){try{var n=0,pf=fail,pg=finish;
+fail=function(w){pf(w);n++;clearTimeout(RT);RT=setTimeout(function(){load(0,[])},Math.min(60000,[4000,8000,12000,20000,30000][Math.min(n-1,4)]))};
+finish=function(a){n=0;return pg(a)};
+setInterval(function(){if(LOADING&&Date.now()-LOADING>100000){LOADING=0;load(0,[])}},15000);
+window.addEventListener("online",function(){LOADING=0;load(0,[])});
+window.addEventListener("pageshow",function(){if(Date.now()-(S.cacheT||0)>300000){LOADING=0;load(0,[])}})}catch(e){}})();
 </script>
 </body></html>
