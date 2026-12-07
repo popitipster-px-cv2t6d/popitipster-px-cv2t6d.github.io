@@ -2663,4 +2663,92 @@ render=function(){
 };
 })();
 </script>
+<script>
+/* v58 (aditivo): en la ficha de partidos de Liga MX (pestana America), dos tarjetas nuevas con datos REALES de StrikerAPI
+   (fuente gratuita, datos oficiales del partido; van por el proxy con cache y tope mensual de creditos):
+   - General: si el partido ya se jugo, "xG y estadisticas reales del partido" (xG, posesion, tiros, corners, faltas,
+     tarjetas, fueras de juego, paradas y pases de cada equipo, comparados).
+   - Jugadores: "Alineaciones reales" (once inicial y formacion de cada equipo cuando estan publicadas, con los cambios;
+     si aun no estan, se dice claramente).
+   Solo Liga MX (la unica liga de America que cubre la fuente). Nada de lo anterior se modifica: esto solo anade.
+   Vuelta atras: index-v57amer.html */
+(function(){
+var GM={},LU={}; // gameId -> "loading"|"err"|json
+function fx(v){return v==null?"-":String(v).replace(".",",")}
+function row58(l,vh,va,big){return '<div style="display:flex;align-items:center;gap:8px;font-size:'+(big?'14':'12')+'px;margin-top:3px"><span style="width:52px;text-align:right;font-weight:700;'+(big?'color:var(--lime);font-size:16px':'')+'">'+vh+'</span><span style="flex:1;text-align:center;color:var(--mut)">'+l+'</span><span style="width:52px;font-weight:700;'+(big?'color:var(--lime);font-size:16px':'')+'">'+va+'</span></div>'}
+function card58(tit,body,foot){return '<div class="card" data-v58="1"><b style="font-size:13px">'+tit+'</b>'+body+(foot?'<div class="note">'+foot+'</div>':'')+'</div>'}
+function hdr58(h,a){return '<div style="display:flex;gap:8px;font-size:11px;color:var(--mut);margin-top:6px"><span style="width:52px;text-align:right;font-weight:700;color:var(--txt)">'+esc(h)+'</span><span style="flex:1"></span><span style="width:52px;font-weight:700;color:var(--txt)">'+esc(a)+'</span></div>'}
+function px(path,store,id,cb){
+ if(store[id]){cb&&cb(store[id]);return}
+ store[id]="loading";
+ get(PX+"/v58/sk/"+path+"/"+id,function(ok,t){
+  var j=null;if(ok)try{j=JSON.parse(t)}catch(x){}
+  store[id]=(j&&j.data)?j:"err";
+  if(cb)cb(store[id]);
+  if(S.tab=="amer"&&S.exSel==id&&!S.sel)render();
+ });
+}
+function statsBlock(e){
+ var j=GM[e.id],post=e.status.type.state=="post";
+ if(j=="loading")return post?card58("xG y estadísticas reales del partido",'<div class="note" style="margin:6px 0 0">Cargando datos reales (StrikerAPI)…</div>',""):"";
+ if(!j||j=="err")return "";
+ var g=j.data.game,ts=j.data.team_stats||[];
+ if(g.status!="final"||ts.length<2)return "";
+ var H=ts.filter(function(t){return t.home})[0]||ts[0],A=ts.filter(function(t){return !t.home})[0]||ts[1];
+ var b=hdr58(g.home.abbrev,g.away.abbrev);
+ b+=row58("Goles esperados (xG)",fx(H.xg),fx(A.xg),true);
+ b+=row58("Posesión %",fx(H.possession_pct),fx(A.possession_pct));
+ b+=row58("Tiros",fx(H.shots),fx(A.shots));
+ b+=row58("Tiros a puerta",fx(H.shots_on_target),fx(A.shots_on_target));
+ b+=row58("Córners",fx(H.corners),fx(A.corners));
+ b+=row58("Faltas",fx(H.fouls),fx(A.fouls));
+ b+=row58("Amarillas",fx(H.yellow_cards),fx(A.yellow_cards));
+ b+=row58("Rojas",fx(H.red_cards),fx(A.red_cards));
+ b+=row58("Fueras de juego",fx(H.offsides),fx(A.offsides));
+ b+=row58("Paradas",fx(H.saves),fx(A.saves));
+ b+=row58("Pases (acertados)",fx(H.passes)+" ("+fx(H.accurate_passes)+")",fx(A.passes)+" ("+fx(A.accurate_passes)+")");
+ return card58("📊 xG y estadísticas reales del partido",b,"Datos oficiales del partido vía StrikerAPI. El xG (goles esperados) mide la calidad de las ocasiones creadas: un equipo puede ganar con menos xG, pero a la larga el xG dice quién generó más.")
+}
+function xiList(xi,subs){
+ var h='';
+ xi.slice().sort(function(a,b){return (a.formation_place||99)-(b.formation_place||99)}).forEach(function(p){
+  var m=p.minute_off!=null&&p.minute_off>0?' <span style="color:var(--mut)">⬇'+p.minute_off+"'"+'</span>':"";
+  var g=p.goals?(' <span style="color:var(--lime)">⚽'+(p.goals>1?p.goals:"")+'</span>'):"";
+  h+='<div style="font-size:12px;margin-top:2px"><span style="color:var(--mut);display:inline-block;width:22px">'+esc(p.jersey||"")+'</span>'+esc(p.name)+g+m+'</div>'});
+ if(subs&&subs.length)h+='<div style="font-size:11px;color:var(--mut);margin-top:4px">Cambios: '+subs.map(function(p){return esc(p.name)+(p.minute_on?(" "+p.minute_on+"'"):"")}).join(", ")+'</div>';
+ return h}
+function lineupsBlock(e){
+ var j=LU[e.id];
+ if(j=="loading")return card58("Alineaciones reales",'<div class="note" style="margin:6px 0 0">Cargando alineaciones (StrikerAPI)…</div>',"");
+ if(!j||j=="err")return "";
+ var ls=j.data.lineups||[];
+ if(!ls.length||!ls.some(function(l){return (l.starting_xi||[]).length}))
+  return card58("Alineaciones reales",'<div class="note" style="margin:6px 0 0">Las alineaciones aún no están publicadas: la fuente (StrikerAPI) las suele tener sobre 1 hora antes del partido. Se muestran en cuanto existan, sin inventarlas.</div>',"");
+ var h='';
+ ls.forEach(function(l){
+  h+='<div style="margin-top:6px"><div class="note" style="margin:0 0 2px"><b>'+esc(l.abbrev)+'</b>'+(l.formation?' <span style="color:var(--mut)">('+esc(l.formation)+')</span>':"")+'</div>'+xiList(l.starting_xi||[],l.substitutes_used||[])+'</div>'});
+ return card58("📋 Alineaciones reales",h,"Alineación oficial vía StrikerAPI (fuente gratuita). ⬇ = minuto en que salió sustituido.")
+}
+function inject58(e){
+ var M=document.getElementById("main");if(!M||M.querySelector("[data-v58]"))return;
+ var E=window.__EX,dt=(E&&E.dt)||"gen",h='';
+ if(dt=="gen")h+=statsBlock(e);
+ else if(dt=="jug")h+=lineupsBlock(e);
+ if(h)M.insertAdjacentHTML("beforeend",h);
+}
+var prior58=render;
+render=function(){
+ prior58();
+ try{
+  if(S.tab!="amer"||!S.exSel||S.sel)return;
+  var E=window.__EX,e=E&&E.by[S.exSel];if(!e)return;
+  if(e.__sl!="mex.1")return;
+  px("game",GM,e.id);
+  px("lineups",LU,e.id);
+  inject58(e);
+ }catch(x){}
+};
+})();
+</script>
+
 </body></html>
