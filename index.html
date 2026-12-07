@@ -2473,4 +2473,194 @@ setInterval(function(){if(LOADING&&Date.now()-LOADING>100000){LOADING=0;load(0,[
 window.addEventListener("online",function(){LOADING=0;load(0,[])});
 window.addEventListener("pageshow",function(){if(Date.now()-(S.cacheT||0)>300000){LOADING=0;load(0,[])}})}catch(e){}})();
 </script>
+<script>
+/* v57 (aditivo): pestana America, bloque "Mas ligas de America" (ESPN). La ficha se acerca a la de Partidos con DATOS REALES:
+   - General: debajo de lo de siempre, "Linea de goles del mercado" y "Handicap del mercado" (cuotas reales via ESPN, sin margen,
+     cuando la casa los da), "Ultimos 5 partidos" con marcadores reales y "Historial entre ambos".
+   - Goles: linea de goles real del mercado (si hay) + medias reales de goles a favor/en contra de la temporada (tabla ESPN). Sin estimaciones.
+   - Tiros: medias reales de tiros y tiros a puerta por equipo (ultimos 5 partidos, ESPN) + lideres de tiros de la temporada.
+   - Corners: medias reales de corners a favor y en contra por equipo (ultimos 5 partidos, ESPN).
+   - Tarjetas: medias reales de amarillas, rojas y faltas por equipo (ultimos 5 partidos, ESPN).
+   - Jugadores: goleadores, asistentes y paradas reales cuando la liga los publica (p. ej. Liga MX).
+   Lo que una liga no publica (p. ej. estadisticas de partido en Costa Rica, o corners/tarjetas en ligas sin boxscore) se dice
+   claramente y no se inventa. Las medias por equipo se calculan con los boxscores reales de los ultimos 5 partidos de cada equipo
+   (resumen publico de ESPN; se piden al abrir la ficha y se guardan en memoria; sin clave).
+   Nada de lo anterior se modifica: todo lo que ya habia queda igual y esto solo anade secciones. Vuelta atras: index-v56.html */
+(function(){
+var SUM={}; // eventId -> "loading" | "err" | json
+var TM={};  // sl:teamId -> {n, a:{stat:sum}, ca:sum corners against, pend:int, probed:bool}
+function f2(v){return v.toFixed(2).replace(".",",")}
+function f1(v){return (Math.round(v*10)/10).toFixed(1).replace(".",",")}
+function ml(v){v=parseFloat(v);if(!v&&v!==0)return null;return v>0?100/(v+100):-v/(-v+100)}
+function amOdd(v){v=parseFloat(v);if(!v)return null;return v>0?f2(1+v/100):f2(1+100/-v)}
+function kc(l,v,pc,km,col){return '<div class="kc"><div class="kl">'+l+'</div><div class="kv">'+v+'</div><div class="kb"><i style="width:'+Math.max(2,Math.min(100,pc))+'%;background:'+(col||"var(--lime)")+'"></i></div><div class="km">'+km+'</div></div>'}
+function rChip(x){var k=x=="W"?"V":(x=="L"?"D":"E");return '<span class="fm f'+(x=="W"?"G":(x=="L"?"P":"E"))+'" style="text-align:center">'+k+'</span>'}
+function fmtDate(iso){var d=new Date(iso);return d.getDate()+"/"+(d.getMonth()+1)}
+function serES(x){var m=/^(.*) leads series (\d+)-(\d+)-(\d+)$/.exec(x||"");if(!m)return x||"";return m[1]+" domina: "+m[2]+"V-"+m[3]+"E-"+m[4]+"D"}
+function fetchSum(sl,id,cb){
+ if(SUM[id]){cb&&cb(SUM[id]);return}
+ SUM[id]="loading";
+ get("https://site.api.espn.com/apis/site/v2/sports/soccer/"+sl+"/summary?event="+id,function(ok,t){
+  try{SUM[id]=ok?JSON.parse(t):"err"}catch(x){SUM[id]="err"}
+  if(cb)cb(SUM[id]);
+  if(S.tab=="amer"&&S.exSel&&!S.sel)render();
+ });
+}
+function teamRec(sl,tid){var k=sl+":"+tid;return TM[k]=TM[k]||{n:0,a:{},ca:0,pend:0,ev:{},done:false}}
+function harvest(e){
+ var g=SUM[e.id];if(!g||typeof g!="object"||!g.lastFiveGames)return;
+ g.lastFiveGames.forEach(function(t){
+  var tid=t.team&&t.team.id;if(!tid)return;
+  var r=teamRec(e.__sl,tid);
+  (t.events||[]).slice(0,5).forEach(function(ev){
+   if(!ev.id||r.ev[ev.id])return;
+   r.ev[ev.id]=1;r.pend++;
+   fetchSum(e.__sl,ev.id,function(d){
+    r.pend--;
+    try{
+     if(d&&typeof d=="object"&&d.boxscore&&d.boxscore.teams){
+      var mine=null,other=null;
+      d.boxscore.teams.forEach(function(bt){if(String(bt.team.id)==String(tid))mine=bt;else other=bt});
+      if(mine&&mine.statistics&&mine.statistics.length){
+       mine.statistics.forEach(function(s){var v=parseFloat(s.displayValue);if(!isNaN(v))r.a[s.name]=(r.a[s.name]||0)+v});
+       if(other&&other.statistics)other.statistics.forEach(function(s){if(s.name=="wonCorners"){var v=parseFloat(s.displayValue);if(!isNaN(v))r.ca+=v}});
+       r.n++;
+      }
+     }
+    }catch(x){}
+    if(!r.pend)r.done=true;
+   });
+  });
+ });
+}
+function avg(r,stat){return r.n?r.a[stat]/r.n:null}
+function totBlock(e){var c=e.competitions[0],o=(c.odds||[])[0];if(!o||!o.total)return '';
+ var ov=(o.total.over&&o.total.over.close)||(o.total.over&&o.total.over.open),un=(o.total.under&&o.total.under.close)||(o.total.under&&o.total.under.open);
+ if(!ov||!un)return '';var po=ml(ov.odds),pu=ml(un.odds);if(!po||!pu)return '';
+ var fo=po/(po+pu)*100,fu=100-fo,ln=(o.overUnder!=null?String(o.overUnder).replace(".",","):(ov.line||"").replace(/^[ou]/,"").replace(".",","));
+ return '<div class="card" data-v57="1"><b style="font-size:13px">⚽ Línea de goles del mercado</b><div class="kg" style="margin-top:6px">'
+  +kc("Más de "+ln,Math.round(fo)+"%",fo,"cuota "+(amOdd(ov.odds)||"n/d"))
+  +kc("Menos de "+ln,Math.round(fu)+"%",fu,"cuota "+(amOdd(un.odds)||"n/d"),"#ffb03a")
+  +'</div><div class="note">Cuotas reales de '+esc((o.provider&&o.provider.name)||"la casa")+' (vía ESPN) con el margen quitado. La casa pone la línea en '+ln+' goles.</div></div>'}
+function sprBlock(e){var c=e.competitions[0],o=(c.odds||[])[0];if(!o||!o.pointSpread)return '';
+ var hs=(o.pointSpread.home&&o.pointSpread.home.close)||(o.pointSpread.home&&o.pointSpread.home.open),as=(o.pointSpread.away&&o.pointSpread.away.close)||(o.pointSpread.away&&o.pointSpread.away.open);
+ if(!hs||!as)return '';var ph=ml(hs.odds),pa=ml(as.odds);if(!ph||!pa)return '';
+ var fh=ph/(ph+pa)*100,fa=100-fh,cp=c.competitors,hh=cp.filter(function(x){return x.homeAway=="home"})[0],aa=cp.filter(function(x){return x.homeAway=="away"})[0];
+ return '<div class="card" data-v57="1"><b style="font-size:13px">📏 Hándicap del mercado</b><div class="kg" style="margin-top:6px">'
+  +kc(esc(hh.team.displayName)+" "+String(hs.line||"").replace(".",","),Math.round(fh)+"%",fh,"cuota "+(amOdd(hs.odds)||"n/d"))
+  +kc(esc(aa.team.displayName)+" "+String(as.line||"").replace(".",","),Math.round(fa)+"%",fa,"cuota "+(amOdd(as.odds)||"n/d"),"#ffb03a")
+  +'</div><div class="note">Cuotas reales de '+esc((o.provider&&o.provider.name)||"la casa")+' (vía ESPN) con el margen quitado. Gana la apuesta si el equipo supera el marcador ajustado por el hándicap.</div></div>'}
+function l5Block(g){if(!g||!g.length)return '';var h='';
+ g.forEach(function(t){var evs=(t.events||[]).slice(0,5);if(!evs.length)return;
+  h+='<div class="card" data-v57="1"><div class="lg"><span>'+esc(t.team.displayName)+'</span><span>últimos 5</span></div>';
+  evs.forEach(function(ev){var opp=(ev.opponent&&ev.opponent.displayName)||"?",sc=String(ev.score||"").replace("-"," - ");
+   h+='<div style="display:flex;align-items:center;gap:8px;margin-top:5px;font-size:12px">'+rChip(ev.gameResult)+'<span style="color:var(--mut)">'+fmtDate(ev.gameDate)+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(ev.atVs=="@"?"@ ":"")+esc(opp)+'</span><b>'+esc(sc)+'</b></div>'});
+  h+='</div>'});
+ return h?'<div class="sec" data-v57="1">Últimos 5 partidos</div><div class="note" data-v57="1">Resultados reales de ESPN, todas las competiciones. V = victoria, E = empate, D = derrota.</div>'+h:''}
+function h2hBlock(ss){if(!ss||!ss.length)return '';var s=ss[0],evs=(s.events||[]).slice(0,6);if(!evs.length)return '';
+ var h='<div class="card" data-v57="1"><div class="lg"><span>Historial entre ambos</span><span>'+(s.summary?esc(serES(s.summary)):"")+'</span></div>';
+ evs.forEach(function(ev){var hm=(ev.competitors||[]).filter(function(x){return x.homeAway=="home"})[0],aw=(ev.competitors||[]).filter(function(x){return x.homeAway=="away"})[0];if(!hm||!aw)return;
+  h+='<div style="display:flex;align-items:center;gap:8px;margin-top:5px;font-size:12px"><span style="color:var(--mut)">'+fmtDate(ev.date)+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(hm.team.displayName)+' - '+esc(aw.team.displayName)+'</span><b>'+esc(hm.score==null?"?":hm.score)+' - '+esc(aw.score==null?"?":aw.score)+'</b></div>'});
+ h+='<div class="note" style="margin-top:6px">Enfrentamientos directos reales (ESPN), todas las competiciones.</div></div>';
+ return h}
+function leadBlock(leaders,cats,tit){if(!leaders||!leaders.length)return '';var h='',any=false;
+ leaders.forEach(function(L){var cards='';
+  cats.forEach(function(cat){var c=(L.leaders||[]).filter(function(x){return x.name==cat})[0];if(!c||!c.leaders||!c.leaders.length)return;
+   var nom={goalsLeaders:"Goles",assistsLeaders:"Asistencias",totalShots:"Tiros",saves:"Paradas",accuratePasses:"Pases precisos"}[c.name]||c.displayName||cat;
+   cards+='<div style="margin-top:6px"><div class="note" style="margin:0 0 2px"><b>'+esc(nom)+'</b></div>';
+   c.leaders.slice(0,3).forEach(function(a){var v=String(a.displayValue||"").replace("Matches:","Partidos:").replace("Goals:","Goles:").replace("Assists:","Asist.:");
+    cards+='<div style="display:flex;gap:8px;font-size:12px;margin-top:2px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.athlete.displayName)+'</span><span style="color:var(--mut)">'+esc(v)+'</span></div>'});
+   cards+='</div>'});
+  if(cards){any=true;h+='<div class="card" data-v57="1"><div class="lg"><span>'+esc(L.team.displayName)+'</span></div>'+cards+'</div>'}});
+ return any?'<div class="sec" data-v57="1">'+tit+'</div><div class="note" data-v57="1">Datos reales de la temporada (ESPN).</div>'+h:''}
+function stCard(tit,rows,foot){
+ return '<div class="card" data-v57="1"><b style="font-size:13px">'+tit+'</b><div class="kg" style="margin-top:6px">'+rows.join("")+'</div>'+(foot?'<div class="note">'+foot+'</div>':'')+'</div>'}
+function teamPair(e,hh,aa){return [teamRec(e.__sl,hh.team.id),teamRec(e.__sl,aa.team.id)]}
+function noStatYet(e,hh,aa,what){
+ var rs=teamPair(e,hh,aa),load=rs.some(function(r){return !r.done});
+ if(rs.every(function(r){return r.done&&!r.n}))return '<div class="card" data-v57="1"><div class="note" style="margin:0">ESPN no publica las estadísticas de los partidos de esta liga ('+what+'), y no hay otra fuente gratuita: no se muestran para no inventarlas.</div></div>';
+ if(load)return '<div class="card" data-v57="1"><div class="note" style="margin:0">Cargando las medias reales de los últimos partidos…</div></div>';
+ return ''}
+function corBlock(e,hh,aa){
+ var rs=teamPair(e,hh,aa),rh=rs[0],ra=rs[1];
+ if(!rh.n&&!ra.n)return noStatYet(e,hh,aa,"córners");
+ var rows=[];
+ if(rh.n)rows.push(kc("A favor "+esc(hh.team.displayName),f1(avg(rh,"wonCorners")),avg(rh,"wonCorners")/12*100,"media "+rh.n+" partidos"));
+ if(rh.n&&rh.ca!=null)rows.push(kc("En contra "+esc(hh.team.displayName),f1(rh.ca/rh.n),(rh.ca/rh.n)/12*100,"media "+rh.n+" partidos","#ffb03a"));
+ if(ra.n)rows.push(kc("A favor "+esc(aa.team.displayName),f1(avg(ra,"wonCorners")),avg(ra,"wonCorners")/12*100,"media "+ra.n+" partidos"));
+ if(ra.n&&ra.ca!=null)rows.push(kc("En contra "+esc(aa.team.displayName),f1(ra.ca/ra.n),(ra.ca/ra.n)/12*100,"media "+ra.n+" partidos","#ffb03a"));
+ var tot=(rh.n&&ra.n)?(avg(rh,"wonCorners")+rh.ca/rh.n+avg(ra,"wonCorners")+ra.ca/ra.n)/2:null;
+ return stCard("🚩 Córners (medias reales)",rows,"Córners a favor y en contra por partido, media de los últimos "+Math.max(rh.n,ra.n)+" partidos de cada equipo (estadísticas reales de ESPN)."+(tot?" Media conjunta esperable en el partido: "+f1(tot)+".":""))}
+function tarBlock(e,hh,aa){
+ var rs=teamPair(e,hh,aa),rh=rs[0],ra=rs[1];
+ if(!rh.n&&!ra.n)return noStatYet(e,hh,aa,"tarjetas y faltas");
+ var rows=[];
+ if(rh.n){rows.push(kc("Amarillas "+esc(hh.team.displayName),f1(avg(rh,"yellowCards")),avg(rh,"yellowCards")/5*100,"media "+rh.n+" partidos","#ffb03a"));
+  rows.push(kc("Faltas "+esc(hh.team.displayName),f1(avg(rh,"foulsCommitted")),avg(rh,"foulsCommitted")/18*100,"media "+rh.n+" partidos"))}
+ if(ra.n){rows.push(kc("Amarillas "+esc(aa.team.displayName),f1(avg(ra,"yellowCards")),avg(ra,"yellowCards")/5*100,"media "+ra.n+" partidos","#ffb03a"));
+  rows.push(kc("Faltas "+esc(aa.team.displayName),f1(avg(ra,"foulsCommitted")),avg(ra,"foulsCommitted")/18*100,"media "+ra.n+" partidos"))}
+ var rh_=rh.n?avg(rh,"redCards"):null,ra_=ra.n?avg(ra,"redCards"):null;
+ return stCard("🟨 Tarjetas y faltas (medias reales)",rows,"Media por partido de los últimos "+Math.max(rh.n,ra.n)+" partidos de cada equipo (estadísticas reales de ESPN)."+((rh_!=null&&ra_!=null)?" Rojas por partido: "+f1(rh_)+" y "+f1(ra_)+".":""))}
+function tirBlock(e,hh,aa){
+ var rs=teamPair(e,hh,aa),rh=rs[0],ra=rs[1],h='';
+ if(rh.n||ra.n){
+  var rows=[];
+  if(rh.n){rows.push(kc("Tiros "+esc(hh.team.displayName),f1(avg(rh,"totalShots")),avg(rh,"totalShots")/25*100,"media "+rh.n+" partidos","#ffb03a"));
+   rows.push(kc("A puerta "+esc(hh.team.displayName),f1(avg(rh,"shotsOnTarget")),avg(rh,"shotsOnTarget")/9*100,"media "+rh.n+" partidos"))}
+  if(ra.n){rows.push(kc("Tiros "+esc(aa.team.displayName),f1(avg(ra,"totalShots")),avg(ra,"totalShots")/25*100,"media "+ra.n+" partidos","#ffb03a"));
+   rows.push(kc("A puerta "+esc(aa.team.displayName),f1(avg(ra,"shotsOnTarget")),avg(ra,"shotsOnTarget")/9*100,"media "+ra.n+" partidos"))}
+  h+=stCard("🎯 Tiros por equipo (medias reales)",rows,"Media por partido de los últimos "+Math.max(rh.n,ra.n)+" partidos de cada equipo (estadísticas reales de ESPN).");
+ }else h+=noStatYet(e,hh,aa,"tiros");
+ var g=SUM[e.id];
+ if(g&&typeof g=="object")h+=leadBlock(g.leaders,["totalShots"],"Tiros (temporada)");
+ return h}
+function golBlock(e,hh,aa){
+ var h=totBlock(e);
+ var E=window.__EX,m=(E.st[e.__sl]||{}),H=m[hh.team.id],A=m[aa.team.id],rows=[];
+ if(H&&H.gamesPlayed)rows.push(kc("Marca "+esc(hh.team.displayName),f1(H.pointsFor/H.gamesPlayed),(H.pointsFor/H.gamesPlayed)/3*100,H.pointsFor+" en "+H.gamesPlayed));
+ if(H&&H.gamesPlayed)rows.push(kc("Encaja "+esc(hh.team.displayName),f1(H.pointsAgainst/H.gamesPlayed),(H.pointsAgainst/H.gamesPlayed)/3*100,H.pointsAgainst+" en "+H.gamesPlayed,"#ffb03a"));
+ if(A&&A.gamesPlayed)rows.push(kc("Marca "+esc(aa.team.displayName),f1(A.pointsFor/A.gamesPlayed),(A.pointsFor/A.gamesPlayed)/3*100,A.pointsFor+" en "+A.gamesPlayed));
+ if(A&&A.gamesPlayed)rows.push(kc("Encaja "+esc(aa.team.displayName),f1(A.pointsAgainst/A.gamesPlayed),(A.pointsAgainst/A.gamesPlayed)/3*100,A.pointsAgainst+" en "+A.gamesPlayed,"#ffb03a"));
+ if(rows.length)h+=stCard("⚽ Goles por partido (temporada real)",rows,"Goles a favor y en contra por partido esta temporada, según la tabla real de ESPN."+(m.__lg?" Media de la liga: "+f2(m.__lg)+" goles por equipo y partido.":""));
+ if(!h)h='<div class="card" data-v57="1"><div class="note" style="margin:0">Ni mercado ni tabla suficiente para esta liga: no hay datos reales de goles que mostrar.</div></div>';
+ return h}
+function inject(e){
+ var M=document.getElementById("main");if(!M||M.querySelector("[data-v57]"))return;
+ var E=window.__EX,dt=E.dt||"gen",c=e.competitions[0],cp=c.competitors,hh=cp.filter(function(x){return x.homeAway=="home"})[0],aa=cp.filter(function(x){return x.homeAway=="away"})[0];
+ if(!hh||!aa)return;
+ var live=e.status.type.state!="pre",g=SUM[e.id],h='';
+ if(dt=="gen"){
+  if(!live)h+=totBlock(e)+sprBlock(e);
+  if(g&&typeof g=="object")h+=l5Block(g.lastFiveGames)+h2hBlock(g.seasonseries);
+ }else if(dt=="jug"){
+  if(g&&typeof g=="object")h+=leadBlock(g.leaders,["goalsLeaders","assistsLeaders","saves"],"Jugadores destacados");
+ }else if(dt=="gol"){
+  if(!live)h+=golBlock(e,hh,aa);
+ }else if(dt=="tir"){
+  if(!live)h+=tirBlock(e,hh,aa);
+ }else if(dt=="cor"){
+  if(!live)h+=corBlock(e,hh,aa);
+ }else if(dt=="tar"){
+  if(!live)h+=tarBlock(e,hh,aa);
+ }
+ if(h&&dt!="gen")h='<div class="note" data-v57="1" style="margin:0 0 8px">Nuevo: esta pestaña ya tiene datos reales de ESPN (secciones de abajo). El aviso de arriba queda para lo que la liga no publica.</div>'+h;
+ if(h)M.insertAdjacentHTML("beforeend",h);
+}
+function want(e){
+ if(!e||e.__goal)return;
+ var g=fetchSum(e.__sl,e.id,function(){harvest(e)});
+ if(g&&typeof g=="object")harvest(e);
+}
+var prior57=render;
+render=function(){
+ prior57();
+ try{
+  if(S.tab!="amer"||!S.exSel||S.sel)return;
+  var E=window.__EX,e=E&&E.by[S.exSel];if(!e)return;
+  want(e);
+  inject(e);
+ }catch(x){}
+};
+})();
+</script>
 </body></html>
