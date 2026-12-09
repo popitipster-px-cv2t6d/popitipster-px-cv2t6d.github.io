@@ -2796,7 +2796,7 @@ function pmAb(a){return (TM[a]||a).toLowerCase()}
 function pmSlug(e){var gi=gameInfo(e),d=new Date(e.date).toLocaleDateString("en-CA",{timeZone:"America/New_York"});return "nba-"+pmAb(gi.a.team.abbreviation)+"-"+pmAb(gi.h.team.abbreviation)+"-"+d}
 function loadPm(e){
  if(P.pm[e.id])return;P.pm[e.id]="loading";
- get("https://gamma-api.polymarket.com/events?slug="+pmSlug(e),function(ok,t){
+ var pu="https://gamma-api.polymarket.com/events?slug="+pmSlug(e);fetch(pu).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){return [true,t]},function(){return new Promise(function(res){get(pu,function(ok,t){res([ok,t])})})}).then(function(a){var ok=a[0],t=a[1];
   try{var j=JSON.parse(t),out=[];
    (j[0]&&j[0].markets||[]).forEach(function(m){var q=/^(.+?): (Points|Rebounds|Assists|3-Pointers Made) O\/U ([\d.]+)$/.exec(m.question||"");if(!q)return;
     var pr=JSON.parse(m.outcomePrices||"[]"),liq=+m.liquidityNum||0;if(liq<20||!pr.length||m.closed||!m.active)return;
