@@ -2908,8 +2908,8 @@ function formBars(){
   var id=+r.dataset.o,p=S.preds.filter(function(x){return x.event.id==id})[0];if(!p)return;var e=p.event;
   var fh=S.formc&&S.formc[e.home_team_id],fa=S.formc&&S.formc[e.away_team_id];
   if(fh&&fh.length&&fa&&fa.length){
-   var d=document.createElement("div");d.setAttribute("data-v60f","1");d.style.cssText="flex:0 0 100%;display:flex;gap:14px;font-size:11px;color:var(--mut);margin-top:6px;align-items:center;width:100%";
-   d.innerHTML='<span>Forma '+fm(e.home_team_id)+'</span><span>'+fm(e.away_team_id)+'</span>';
+   var d=document.createElement("div");d.setAttribute("data-v60f","1");d.style.cssText="flex:0 0 100%;display:flex;gap:8px;font-size:11px;color:var(--mut);margin-top:6px;align-items:center;width:100%";
+   d.innerHTML='<span>Forma</span><span>'+fm(e.home_team_id)+'</span><span>·</span><span>'+fm(e.away_team_id)+'</span>';
    r.style.flexWrap="wrap";r.appendChild(d)}
   else if(n<12&&!P60.fq[id]){P60.fq[id]=1;n++;try{computeStats(p,function(){if(S.tab=="par"&&!S.sel)setTimeout(formBars,50)})}catch(x){}}
  })}
@@ -2979,7 +2979,7 @@ function mer(p){
  if(!c)h+='<div class="note">Tarjetas y tiros se añaden cuando terminan de calcularse.</div>';
  h+='<div class="note">Probabilidades del modelo de la app (BSD) y estimaciones propias. Doble oportunidad y empate no válido salen de las mismas probabilidades 1X2. Mitades, hándicap, paradas y especiales no están: no hay fuente gratis. "Tu cuota" compara tu cuota con la probabilidad del modelo: es una estimación, no una garantía. Ninguna apuesta es segura.</div></div>';
  return h}
-function vr(v,p){var o=parseFloat(String(v).replace(",","."));if(!(o>1)||p<=0)return "";var ev=p/100*o-1;return '<span style="color:'+(ev>0?"var(--lime)":"#ff5a3c")+'">'+(ev>0?"Valor +":"Sin valor ")+Math.abs(Math.round(ev*100))+"%</span>"}
+function vr(v,p){var o=parseFloat(String(v).replace(",","."));if(!(o>1)||p<=0)return "";var ev=p/100*o-1;return '<span style="color:'+(ev>0?"var(--lime)":"#ff5a3c")+'">'+(ev>0?"Valor +":"Sin valor −")+Math.abs(Math.round(ev*100))+"%</span>"}
 var priorDet=detailV;
 detailV=function(){
  var h=priorDet();
