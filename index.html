@@ -2751,4 +2751,144 @@ render=function(){
 })();
 </script>
 
+<script>
+/* v59 (aditivo, VISTA PREVIA): pestana NBA, al final, bloque "Props de jugadores" con DATOS REALES de ESPN (sin clave):
+   elige partido y jugador, elige estadistica (PTS, REB, AST, 3PM, PR, PA, PRA), ajusta la linea con - / + (no hay fuente gratuita
+   de lineas de casas: se pone la de tu casa) y ves barras de los ultimos 10 partidos con la linea dibujada, hit rate L5 / L10 /
+   temporada, partidos contra el rival de hoy, minutos recientes y lesionados de ambos equipos. Nada de lo anterior se modifica. */
+(function(){
+var P={g:null,gm:{},pl:null,logs:{},stat:"PTS",line:null,sb:null,sbL:0,pm:{},opp:{}};
+var STATS=["PTS","REB","AST","3PM","PR","PA","PRA"];
+function ex(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function f1(v){return (Math.round(v*10)/10).toFixed(1).replace(".",",")}
+function val(d,k){var p=+d.PTS||0,r=+d.REB||0,a=+d.AST||0;
+ if(k=="PTS")return p;if(k=="REB")return r;if(k=="AST")return a;if(k=="3PM")return parseInt(String(d["3PT"]).split("-")[0])||0;
+ if(k=="PR")return p+r;if(k=="PA")return p+a;return p+r+a}
+function ds(o){var d=new Date(Date.now()-o*864e5);return d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)}
+function loadSb(){
+ if(P.sbL)return;P.sbL=1;P.sb=[];var n=2;
+ [0,1].forEach(function(o){get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+ds(o),function(ok,t){
+  try{if(ok)JSON.parse(t).events.forEach(function(e){if(!P.sb.some(function(x){return x.id==e.id}))P.sb.push(e)})}catch(x){}
+  if(--n==0){P.sb.sort(function(a,b){var r=function(e){return e.status.type.state=="post"?1:0};return r(a)-r(b)||new Date(a.date)-new Date(b.date)});if(S.tab=="nba"&&!S.sel)render()}})});
+}
+function gameInfo(e){var c=e.competitions[0].competitors,h=c.filter(function(x){return x.homeAway=="home"})[0],a=c.filter(function(x){return x.homeAway=="away"})[0];return{h:h,a:a}}
+function loadGame(e){
+ if(P.gm[e.id])return;P.gm[e.id]={st:"loading",pl:[],inj:[]};
+ get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="+e.id,function(ok,t){
+  var g=P.gm[e.id];
+  try{var j=JSON.parse(t),seen={};
+   (j.leaders||[]).forEach(function(tl){(tl.leaders||[]).forEach(function(c){(c.leaders||[]).slice(0,3).forEach(function(l){var a=l.athlete;if(a&&!seen[a.id]){seen[a.id]=1;g.pl.push({id:a.id,n:a.displayName,tm:tl.team.abbreviation,tid:tl.team.id})}})})});
+   (j.injuries||[]).forEach(function(ti){(ti.injuries||[]).forEach(function(i){g.inj.push({tm:ti.team.abbreviation,n:i.athlete.displayName,s:i.status})})});
+   g.st="ok"}catch(x){g.st="err"}
+  if(S.tab=="nba"&&!S.sel)render()});
+}
+function loadLog(id){
+ if(P.logs[id])return;P.logs[id]="loading";
+ get("https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/"+id+"/gamelog",function(ok,t){
+  try{var r=JSON.parse(t),labs=r.labels,ev=r.events,rows=[];
+   r.seasonTypes.forEach(function(st){if(!/Regular/.test(st.displayName))return;st.categories.forEach(function(c){c.events.forEach(function(g){var d={};labs.forEach(function(l,i){d[l]=g.stats[i]});rows.push({dt:ev[g.eventId].gameDate,opp:ev[g.eventId].opponent.abbreviation,ha:ev[g.eventId].atVs,d:d})})})});
+   rows.sort(function(a,b){return a.dt<b.dt?1:-1});P.logs[id]=rows}catch(x){P.logs[id]="err"}
+  if(S.tab=="nba"&&!S.sel)render()});
+}
+
+var TM={SA:"sas",NY:"nyk",GS:"gsw",NO:"nop",WSH:"was",UTAH:"uta"};
+function pmAb(a){return (TM[a]||a).toLowerCase()}
+function pmSlug(e){var gi=gameInfo(e),d=new Date(e.date).toLocaleDateString("en-CA",{timeZone:"America/New_York"});return "nba-"+pmAb(gi.a.team.abbreviation)+"-"+pmAb(gi.h.team.abbreviation)+"-"+d}
+function loadPm(e){
+ if(P.pm[e.id])return;P.pm[e.id]="loading";
+ var pu="https://gamma-api.polymarket.com/events?slug="+pmSlug(e);fetch(pu).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){return [true,t]},function(){return new Promise(function(res){get(pu,function(ok,t){res([ok,t])})})}).then(function(a){var ok=a[0],t=a[1];
+  try{var j=JSON.parse(t),out=[];
+   (j[0]&&j[0].markets||[]).forEach(function(m){var q=/^(.+?): (Points|Rebounds|Assists|3-Pointers Made) O\/U ([\d.]+)$/.exec(m.question||"");if(!q)return;
+    var pr=JSON.parse(m.outcomePrices||"[]"),liq=+m.liquidityNum||0;if(liq<20||!pr.length||m.closed||!m.active)return;
+    out.push({n:q[1],s:q[2],l:+q[3],y:Math.round(+pr[0]*100),liq:Math.round(liq)})});
+   P.pm[e.id]=out}catch(x){P.pm[e.id]="err"}
+  if(S.tab=="nba"&&!S.sel)render()});
+}
+var PMS={PTS:"Points",REB:"Rebounds",AST:"Assists","3PM":"3-Pointers Made"};
+function norm(n){return String(n).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.'\-]/g,"").replace(/ (jr|sr|ii|iii)$/,"").trim()}
+function pmRow(e,pl){
+ var m=P.pm[e.id],st=PMS[P.stat],h='<div class="note" style="margin-top:10px"><b>Mercado (Polymarket)</b> · ';
+ if(!st)return h+'sin mercado para '+P.stat+' (solo PTS, REB, AST y 3PM).</div>';
+ if(m=="loading"||!m)return h+'cargando…</div>';
+ if(m=="err")return h+'no disponible ahora.</div>';
+ var mine=m.filter(function(x){return norm(x.n)==norm(pl.n)&&x.s==st}).sort(function(a,b){return a.l-b.l});
+ if(!mine.length)return h+'sin líneas con liquidez real para este jugador y estadística.</div>';
+ return h+'prob. de que supere cada línea (solo líneas con liquidez real)</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+mine.map(function(x){var on=x.l==P.line;return '<div style="flex:1;min-width:70px;background:var(--card2);border-radius:10px;padding:6px 4px;text-align:center;'+(on?'outline:2px solid var(--lime)':'')+'"><div style="font-size:11px;color:var(--mut)">Más de '+String(x.l).replace(".",",")+'</div><div style="font-size:17px;font-weight:800">'+x.y+'%</div><div style="font-size:10px;color:var(--mut)">liq. '+x.liq+' $</div></div>'}).join("")+'</div><div class="note">Probabilidad implícita del precio Sí de un mercado de predicción (no es una casa de apuestas). Si tu línea no sale aquí, no hay mercado con liquidez para ella.</div>';
+}
+function loadOpp(tid){
+ if(P.opp[tid])return;P.opp[tid]="loading";
+ get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/"+tid+"/schedule",function(ok,t){
+  try{var ev=JSON.parse(t).events.filter(function(x){return x.competitions[0].status.type.completed&&x.seasonType&&x.seasonType.id==2}).sort(function(a,b){return a.date<b.date?1:-1}).slice(0,5),res=[],n=ev.length;
+   if(!n){P.opp[tid]="err";return}
+   ev.forEach(function(x){get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="+x.id,function(ok2,t2){
+    try{var j=JSON.parse(t2),cs=j.header.competitions[0].competitors,me=cs.filter(function(c){return c.team.id==tid})[0],ot=cs.filter(function(c){return c.team.id!=tid})[0],bt=j.boxscore.teams.filter(function(b){return b.team.id==ot.team.id})[0],g=function(k){var z=bt.statistics.filter(function(s){return s.name==k})[0];return z?+z.displayValue:0};
+     res.push({dt:x.date,pts:+me.score,pts_o:+ot.score,reb:g("totalRebounds"),ast:g("assists"),tp:parseInt(String(bt.statistics.filter(function(s){return s.name=="threePointFieldGoalsMade-threePointFieldGoalsAttempted"})[0].displayValue).split("-")[0])||0,opp:ot.team.abbreviation})}catch(z){}
+    if(--n==0){P.opp[tid]=res.length?res:"err";if(S.tab=="nba"&&!S.sel)render()}})})}catch(x){P.opp[tid]="err"}});
+}
+function oppCard(tid,ab){
+ var o=P.opp[tid],h='<div class="note" style="margin-top:10px"><b>Qué concede '+ex(ab)+'</b> · ';
+ if(o=="loading"||!o)return h+'cargando…</div>';
+ if(o=="err")return h+'no disponible ahora.</div>';
+ var av=function(k){return f1(o.reduce(function(a,b){return a+b[k]},0)/o.length)};
+ return h+'media por partido de sus rivales en los últimos '+o.length+'</div><div style="display:flex;gap:6px;margin-top:6px">'+[["Puntos","pts_o"],["Rebotes","reb"],["Asist.","ast"],["Triples","tp"]].map(function(c){return '<div style="flex:1;background:var(--card2);border-radius:10px;padding:8px 4px;text-align:center"><div style="font-size:11px;color:var(--mut)">'+c[0]+'</div><div style="font-size:18px;font-weight:800">'+av(c[1])+'</div></div>'}).join("")+'</div><div class="note">Datos de equipo de ESPN (todo el equipo rival, no por posición ni por jugador). Defensa aproximada, no la oficial por posición.</div>';
+}
+function hr(a,l){if(!a.length)return null;var n=a.filter(function(v){return v>l}).length;return{n:n,t:a.length,p:Math.round(100*n/a.length)}}
+function hcell(t,h){var c=h?(h.p>=70?"var(--lime)":(h.p>=50?"#ffb03a":"#ff5a3c")):"var(--mut)";
+ return '<div style="flex:1;background:var(--card2);border-radius:10px;padding:8px 4px;text-align:center"><div style="font-size:11px;color:var(--mut)">'+t+'</div><div style="font-size:18px;font-weight:800;color:'+c+'">'+(h?h.p+"%":"-")+'</div><div style="font-size:11px;color:var(--mut)">'+(h?h.n+"/"+h.t:"")+'</div></div>'}
+function sheet(e){
+ var g=P.gm[e.id],gi=gameInfo(e),h='';
+ var pl=P.pl&&g.pl.filter(function(x){return x.id==P.pl})[0];
+ if(!pl)return '';
+ var rows=P.logs[pl.id];
+ h+='<div class="card" data-v59="1"><div class="lg"><span>'+ex(pl.n)+' <span style="color:var(--mut);font-weight:400">('+ex(pl.tm)+')</span></span></div>';
+ h+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">'+STATS.map(function(s){return '<span class="tg'+(s==P.stat?" on":"")+'" onclick="__P59.st(\''+s+'\')">'+s+'</span>'}).join("")+'</div>';
+ if(rows=="loading"||!rows){return h+'<div class="note">Cargando partidos reales (ESPN)…</div></div>'}
+ if(rows=="err"||!rows.length)return h+'<div class="note">ESPN no devuelve partidos de este jugador.</div></div>';
+ var vals=rows.map(function(r){return val(r.d,P.stat)});
+ var avg=vals.reduce(function(a,b){return a+b},0)/vals.length;
+ if(P.line==null||P.lineFor!=pl.id+P.stat){P.line=Math.max(0.5,Math.floor(avg-0.5)+0.5);P.lineFor=pl.id+P.stat}
+ var L=P.line,l10=vals.slice(0,10);
+ h+='<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin:10px 0 4px"><span class="tg" onclick="__P59.ln(-1)" style="font-size:18px">−</span><div style="text-align:center"><div style="font-size:11px;color:var(--mut)">Más de (tu línea)</div><div class="big">'+String(L).replace(".",",")+'</div></div><span class="tg" onclick="__P59.ln(1)" style="font-size:18px">+</span></div>';
+ var oppAb=(pl.tid==gi.h.team.id?gi.a:gi.h).team.abbreviation;
+ var vs=rows.filter(function(r){return r.opp==oppAb}).map(function(r){return val(r.d,P.stat)});
+ h+='<div style="display:flex;gap:6px;margin-top:8px">'+hcell("L5",hr(vals.slice(0,5),L))+hcell("L10",hr(l10,L))+hcell("L20",hr(vals.slice(0,20),L))+hcell("Temp.",hr(vals,L))+hcell("vs "+ex(oppAb),hr(vs,L))+'</div>';
+ var seq=l10.slice().reverse(),mx=Math.max.apply(null,seq.concat([L*1.25,1])),bars='';
+ seq.forEach(function(v,i){var r=rows[l10.length-1-i],hit=v>L;
+  bars+='<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:10px;color:'+(hit?"var(--lime)":"#ff5a3c")+'">'+v+'</div><div style="width:100%;max-width:22px;height:'+Math.max(3,Math.round(v/mx*100))+'%;background:'+(hit?"var(--lime)":"#ff5a3c")+';border-radius:3px 3px 0 0;opacity:.85"></div></div>'});
+ var ly=Math.round(L/mx*100);
+ h+='<div style="position:relative;height:120px;margin-top:12px;padding-top:12px"><div style="position:absolute;left:0;right:0;bottom:calc('+ly+'% * 0.9);border-top:2px dashed #fff;opacity:.55"></div><div style="display:flex;gap:4px;height:100%;align-items:flex-end">'+bars+'</div></div>';
+ h+='<div style="display:flex;gap:4px;font-size:9px;color:var(--mut);margin-top:2px">'+seq.map(function(v,i){var r=rows[l10.length-1-i];return '<span style="flex:1;text-align:center">'+ex(r.opp)+'</span>'}).join("")+'</div>';
+ h+='<div class="note">Últimos 10 partidos (el más reciente a la derecha). Media temporada '+f1(avg)+' · media L10 '+f1(l10.reduce(function(a,b){return a+b},0)/l10.length)+' · minutos L5: '+rows.slice(0,5).map(function(r){return r.d.MIN}).join(", ")+'</div>';
+ if(vs.length)h+='<div class="note">Contra '+ex(oppAb)+' esta temporada: '+vs.join(", ")+' (media '+f1(vs.reduce(function(a,b){return a+b},0)/vs.length)+').</div>';
+ var oppT=pl.tid==gi.h.team.id?gi.a:gi.h;loadPm(e);loadOpp(oppT.team.id);h+=pmRow(e,pl)+oppCard(oppT.team.id,oppAb);
+ h+='<div class="note">Datos reales de ESPN. Líneas de casas de apuestas: no hay fuente gratuita, pon tú la de tu casa con − / +; arriba, el mercado de Polymarket cuando tiene liquidez. Un hit rate describe el pasado, no el próximo partido. Ninguna apuesta es segura.</div></div>';
+ return h}
+function draw(){
+ var M=document.getElementById("main");if(!M||M.querySelector("[data-v59-root]"))return;
+ loadSb();
+ var h='<div data-v59-root="1" data-v59="1"><div class="sec">🎯 Props de jugadores (NBA)</div>';
+ if(!P.sb||!P.sb.length){h+='<div class="note">'+(P.sbL&&P.sb?"No hay partidos de NBA hoy ni ayer en ESPN.":"Cargando partidos…")+'</div></div>';M.insertAdjacentHTML("beforeend",h);return}
+ h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'+P.sb.map(function(e){var gi=gameInfo(e);return '<span class="tg'+(P.g==e.id?" on":"")+'" onclick="__P59.gm(\''+e.id+'\')">'+ex(gi.a.team.abbreviation)+" @ "+ex(gi.h.team.abbreviation)+(e.status.type.state=="post"?" ✓":"")+'</span>'}).join("")+'</div>';
+ var e=P.sb.filter(function(x){return x.id==P.g})[0];
+ if(!e){h+='<div class="note">Elige un partido para ver sus jugadores.</div></div>';M.insertAdjacentHTML("beforeend",h);return}
+ loadGame(e);var g=P.gm[e.id];
+ if(g.st=="loading")h+='<div class="note">Cargando jugadores y lesionados…</div>';
+ else if(g.st=="err"||!g.pl.length)h+='<div class="note">ESPN no da jugadores de este partido todavía.</div>';
+ else{
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap">'+g.pl.map(function(p){return '<span class="tg'+(P.pl==p.id?" on":"")+'" onclick="__P59.pl(\''+p.id+'\')">'+ex(p.n)+' <small>'+ex(p.tm)+'</small></span>'}).join("")+'</div>';
+  if(g.inj.length)h+='<div class="note" style="margin-top:8px"><b>Lesionados:</b> '+g.inj.map(function(i){return ex(i.n)+" ("+ex(i.tm)+", "+ex(i.s)+")"}).join(" · ")+'</div>';
+ }
+ h+='</div>';
+ M.insertAdjacentHTML("beforeend",h);
+ if(P.pl){loadLog(P.pl);var s=sheet(e);if(s)M.insertAdjacentHTML("beforeend",s)}
+}
+window.__P59={gm:function(id){P.g=id;P.pl=null;render()},pl:function(id){P.pl=id;P.line=null;render()},st:function(s){P.stat=s;P.line=null;render()},ln:function(d){P.line=Math.max(0.5,P.line+d);render()}};
+var prior59=render;
+render=function(){
+ prior59();
+ try{if(S.tab=="nba"&&!S.sel)draw()}catch(x){}
+};
+})();
+</script>
+
 </body></html>
