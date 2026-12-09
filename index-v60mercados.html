@@ -2985,7 +2985,7 @@ detailV=function(){
  var h=priorDet();
  if(S.selK||!S.sel)return h;
  var p=S.preds&&S.preds.filter(function(x){return x.event.id==S.sel})[0];if(!p)return h;
- h=h.replace(/(data-dt="tar">Tarjetas<\/span>)(<\/div>)/,'$1<span class="'+(S.dtab=="mer"?"on":"")+'" data-dt="mer">Mercados</span>$2');
+ h=h.replace(/(<div class="tabs2">[\s\S]*?)(<\/div>)/,function(a,b,c){return b+'<span class="'+(S.dtab=="mer"?"on":"")+'" data-dt="mer">Mercados</span>'+c});
  if(S.dtab=="mer")h+=mer(p);
  return h};
 window.__P60={ct:function(k){P60.cat=k;render()},sq:function(v){P60.q=v;render();var i=document.getElementById("p60q");if(i){i.focus();i.setSelectionRange(v.length,v.length)}},tg:function(k){P60.open[k]=!P60.open[k];render()},
