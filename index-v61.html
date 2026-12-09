@@ -3050,7 +3050,7 @@ function tstat(R,nm){var M=R.filter(function(r){return r.HomeTeam==nm||r.AwayTea
  M.forEach(function(r){var h=r.HomeTeam==nm;o.c+=g(h?r.HC:r.AC);o.ca+=g(h?r.AC:r.HC);o.y+=g(h?r.HY:r.AY);o.ya+=g(h?r.AY:r.HY);o.f+=g(h?r.HF:r.AF);o.fa+=g(h?r.AF:r.HF);o.st+=g(h?r.HST:r.AST);o.sta+=g(h?r.AST:r.HST)});
  for(var k in o)if(k!="n")o[k]/=o.n;return o}
 function fdLoad(p){var e=p.event,z=Q.fd["m"+e.id];if(z)return z;z=Q.fd["m"+e.id]={st:"load"};var lg=e.league_name||"",pend=2;
- [["h",e.home_team],["a",e.away_team]].forEach(function(t){findTeam(t[1],codesFor(lg),function(r){z[t[0]]=r?{code:r.code,st:tstat(r.R,r.name),nm:r.name,R:r.R}:null;if(--pend==0){z.st="ok";if(S.sel==e.id)render()}})});
+ [["h",e.home_team],["a",e.away_team]].forEach(function(t){findTeam(t[1],codesFor(lg),function(r){z[t[0]]=r?{code:r.code,st:tstat(r.R,r.name),nm:r.name,R:r.R}:(codesFor(lg).some(function(c){return Q.fd[c]&&Q.fd[c].st=='err'})?{err:1}:null);if(--pend==0){z.st="ok";if(S.sel==e.id)render()}})});
  return z}
 function fm(v){return v==null?"-":(Math.round(v*10)/10).toString().replace(".",",")}
 function refLoad(e){var z=Q.rf[e.id];if(z)return z;z=Q.rf[e.id]={st:"load"};
@@ -3096,6 +3096,7 @@ function fdCard(p){var e=p.event,z=fdLoad(p),h='<div class="card" style="margin-
  if(z.st=="load")return h+'<div class="note">Cargando…</div></div>';
  var ok=false;
  [["h",e.home_team],["a",e.away_team]].forEach(function(t){var d=z[t[0]];h+='<div style="margin-top:8px;font-size:13px;font-weight:700">'+esc(t[1])+'</div>';
+  if(d&&d.err){h+='<div class="note">No se pudo cargar football-data (el servidor intermedio no respondió).</div>';return}
   if(!d||!d.st){h+='<div class="note">'+(d?'Pocos partidos en el archivo.':'Este equipo no está en las ligas que cubre football-data.co.uk.')+'</div>';return}ok=true;var s=d.st;
   h+='<div class="note" style="margin:3px 0;font-size:12px;line-height:1.6">Últimos '+s.n+' de liga ('+d.code+'), a favor / en contra:<br>⛳ Córners <b>'+fm(s.c)+'</b> / '+fm(s.ca)+' · 🟨 Amarillas <b>'+fm(s.y)+'</b> / '+fm(s.ya)+'<br>⚠️ Faltas <b>'+fm(s.f)+'</b> / '+fm(s.fa)+' · 🎯 Tiros a puerta <b>'+fm(s.st)+'</b> / '+fm(s.sta)+'</div>'});
  return h+'<div class="note">Medias reales de los CSV públicos (ligas nacionales). Solo informativo: en una prueba con 330 partidos de la Premier 25/26, predecir córners y amarillas con estas medias por equipo NO mejoró a la media simple de la liga (error 2,68 vs 2,63 córners; 1,57 vs 1,56 amarillas), así que no se usan para cambiar ninguna probabilidad.</div></div>'}
