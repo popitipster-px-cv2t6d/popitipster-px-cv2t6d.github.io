@@ -2809,7 +2809,7 @@ function sheet(e){
  h+='<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin:10px 0 4px"><span class="tg" onclick="__P59.ln(-1)" style="font-size:18px">−</span><div style="text-align:center"><div style="font-size:11px;color:var(--mut)">Más de (tu línea)</div><div class="big">'+String(L).replace(".",",")+'</div></div><span class="tg" onclick="__P59.ln(1)" style="font-size:18px">+</span></div>';
  var oppAb=(pl.tid==gi.h.team.id?gi.a:gi.h).team.abbreviation;
  var vs=rows.filter(function(r){return r.opp==oppAb}).map(function(r){return val(r.d,P.stat)});
- h+='<div style="display:flex;gap:6px;margin-top:8px">'+hcell("L5",hr(vals.slice(0,5),L))+hcell("L10",hr(l10,L))+hcell("Temporada",hr(vals,L))+hcell("vs "+ex(oppAb),hr(vs,L))+'</div>';
+ h+='<div style="display:flex;gap:6px;margin-top:8px">'+hcell("L5",hr(vals.slice(0,5),L))+hcell("L10",hr(l10,L))+hcell("L20",hr(vals.slice(0,20),L))+hcell("Temp.",hr(vals,L))+hcell("vs "+ex(oppAb),hr(vs,L))+'</div>';
  var seq=l10.slice().reverse(),mx=Math.max.apply(null,seq.concat([L*1.25,1])),bars='';
  seq.forEach(function(v,i){var r=rows[l10.length-1-i],hit=v>L;
   bars+='<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:10px;color:'+(hit?"var(--lime)":"#ff5a3c")+'">'+v+'</div><div style="width:100%;max-width:22px;height:'+Math.max(3,Math.round(v/mx*100))+'%;background:'+(hit?"var(--lime)":"#ff5a3c")+';border-radius:3px 3px 0 0;opacity:.85"></div></div>'});
@@ -2817,7 +2817,7 @@ function sheet(e){
  h+='<div style="position:relative;height:120px;margin-top:12px;padding-top:12px"><div style="position:absolute;left:0;right:0;bottom:calc('+ly+'% * 0.9);border-top:2px dashed #fff;opacity:.55"></div><div style="display:flex;gap:4px;height:100%;align-items:flex-end">'+bars+'</div></div>';
  h+='<div style="display:flex;gap:4px;font-size:9px;color:var(--mut);margin-top:2px">'+seq.map(function(v,i){var r=rows[l10.length-1-i];return '<span style="flex:1;text-align:center">'+ex(r.opp)+'</span>'}).join("")+'</div>';
  h+='<div class="note">Últimos 10 partidos (el más reciente a la derecha). Media temporada '+f1(avg)+' · media L10 '+f1(l10.reduce(function(a,b){return a+b},0)/l10.length)+' · minutos L5: '+rows.slice(0,5).map(function(r){return r.d.MIN}).join(", ")+'</div>';
- if(vs.length)h+='<div class="note">Contra '+ex(oppAb)+' esta temporada: '+vs.join(", ")+'.</div>';
+ if(vs.length)h+='<div class="note">Contra '+ex(oppAb)+' esta temporada: '+vs.join(", ")+' (media '+f1(vs.reduce(function(a,b){return a+b},0)/vs.length)+').</div>';
  h+='<div class="note">Datos reales de ESPN. No hay fuente gratuita de las líneas de las casas: pon tú la de tu casa con − / +. Un hit rate describe el pasado, no el próximo partido. Ninguna apuesta es segura.</div></div>';
  return h}
 function draw(){
