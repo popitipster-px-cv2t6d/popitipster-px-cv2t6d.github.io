@@ -2896,7 +2896,7 @@ render=function(){
    (2) Ficha de partido: pestana nueva "Mercados" con chips de categoria, buscador de mercado y filas plegables con sus lineas,
    doble oportunidad, empate no valido y "Comprobar con mi precio". Todo sale de las mismas probabilidades que ya calcula la app. */
 (function(){
-var P60={cat:"all",q:"",open:{},od:{},fq:{}};
+var P60={sq:{},cat:"all",q:"",open:{},od:{},fq:{}};
 function pc(x){return Math.round(x)}
 function fx(v){return String(Math.round(v*100)/100).replace(".",",")}
 function fj(p){return p>0?fx(100/p):"-"}
@@ -2952,16 +2952,49 @@ function formCard(p){
   var sq=L.map(function(x){var me=x.h==t[0]?x.hs:x.as,ot=x.h==t[0]?x.as:x.hs;gf+=me;ga+=ot;var k=me>ot?"V":me<ot?"D":"E";if(k=="V")w++;else if(k=="D")l++;else d++;return '<span style="display:inline-block;width:11px;height:11px;border-radius:3px;margin:1px;background:'+(k=="V"?"#b6f23a":k=="E"?"#ffd66b":"#ff7a6e")+'"></span>'}).reverse().join("");
   h+='<div style="margin:4px 0;line-height:0">'+sq+'</div><div class="note" style="margin:2px 0">Últimos '+L.length+': <b>'+w+'V '+d+'E '+l+'D</b> · goles '+fx(gf/L.length)+' a favor y '+fx(ga/L.length)+' en contra por partido'+(L.length<30?' (solo hay '+L.length+')':'')+'. El más reciente a la derecha.</div></div>'});
  return h+'<div class="note">Resultados observados (BSD), todas las competiciones, sin prórroga ni penaltis. No son pronósticos.</div></div>'}
+
+var INJ={"Muscle Injury":"lesión muscular","Hamstring Injury":"isquiotibiales","Leg Injury":"lesión de pierna","Illness":"enfermedad","Cruciate Ligament Injury":"ligamento cruzado","red_card_suspension":"sanción por roja","yellow_card_suspension":"sanción por amarillas","Knee Injury":"rodilla","Ankle Injury":"tobillo","Groin Injury":"ingle","Calf Injury":"gemelo","Thigh Injury":"muslo","Back Injury":"espalda","Foot Injury":"pie","Shoulder Injury":"hombro","Concussion":"conmoción","Achilles Tendon Injury":"tendón de Aquiles","Hip Injury":"cadera","Knock":"golpe","Ligament Injury":"ligamento","Fracture":"fractura"};
+function fdt(d){if(!d)return "";var x=new Date(d);return isNaN(x)?"":(("0"+x.getDate()).slice(-2)+"/"+("0"+(x.getMonth()+1)).slice(-2))}
+function loadSq(tid){
+ if(P60.sq[tid])return P60.sq[tid];var z=P60.sq[tid]={st:"loading",L:[]};
+ get(API+"teams/"+tid+"/squad/",function(ok,o){try{var j=JSON.parse(o);if(!ok||!Array.isArray(j.players))throw 0;z.L=j.players.filter(function(x){return x.availability&&x.availability!="available"});z.st="ok"}catch(x){z.st="err"}if(S.sel&&!S.selK)render()});
+ return z}
+function bajasCard(p){
+ var e=p.event,h='<div class="card" style="margin-top:8px;padding:10px 12px"><b style="font-size:14px">Bajas y dudas</b>';
+ [[e.home_team_id,e.home_team],[e.away_team_id,e.away_team]].forEach(function(t){
+  var z=loadSq(t[0]);h+='<div style="margin-top:10px"><div style="font-size:13px;font-weight:700">'+esc(t[1])+'</div>';
+  if(z.st=="loading"){h+='<div class="note">Cargando plantilla…</div></div>';return}
+  if(z.st!="ok"){h+='<div class="note">Sin datos de plantilla.</div></div>';return}
+  if(!z.L.length){h+='<div class="note">Sin bajas ni dudas en el parte.</div></div>';return}
+  z.L.slice().sort(function(a,b){return (b.apps_365d||0)-(a.apps_365d||0)}).slice(0,12).forEach(function(x){
+   var st=x.availability=="injured"?"Baja":x.availability=="suspended"?"Sancionado":"Duda",co=x.availability=="doubtful"?"#ffb03a":"#ff5a3c";
+   var why=x.injury_type?(INJ[x.injury_type]||x.injury_type):"";var back=fdt(x.injury_expected_return);
+   h+='<div class="leg" style="align-items:center;gap:8px"><div style="min-width:0"><div style="font-size:13px">'+esc(x.short_name||x.name)+' <span style="color:var(--mut);font-size:11px">'+esc(x.position||"")+'</span></div><div class="note" style="margin:2px 0;font-size:11px">'+(why?esc(why):"sin motivo en el parte")+(back?' · vuelta prevista '+back:'')+(x.apps_365d!=null?' · '+x.apps_365d+' partidos en 365 días':'')+'</div></div><b style="color:'+co+';white-space:nowrap">'+st+'</b></div>'});
+  h+='</div>'});
+ return h+'<div class="note">Parte de bajas de BSD (motivo y fecha de vuelta como los da la fuente; puede ir con retraso). Informativo: no cambia las probabilidades del modelo.</div></div>'}
+function marcaCard(p){
+ var e=p.event,h='';
+ [[e.home_team_id,e.home_team,e.away_team],[e.away_team_id,e.away_team,e.home_team]].forEach(function(t){
+  var z=hist25(t[0]);h+='<div class="card" style="margin-top:8px;padding:10px 12px"><b style="font-size:14px">'+esc(t[1])+' marca</b>';
+  if(z.st=="loading"){h+='<div class="note">Cargando partidos…</div></div>';return}
+  if(z.st!="ok"||!z.L.length){h+='<div class="note">Sin datos de partidos anteriores.</div></div>';return}
+  var L=z.L.slice(0,10),sc=0,co=0,bo=0,gf=0,ga=0;
+  L.forEach(function(x){var me=x.h==t[0]?x.hs:x.as,ot=x.h==t[0]?x.as:x.hs;gf+=me;ga+=ot;if(me>0)sc++;if(ot>0)co++;if(me>0&&ot>0)bo++});
+  function row(l,n,col){var pcn=Math.round(100*n/L.length);return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="width:112px">'+l+'</span><div class="kb" style="flex:1;margin:0"><i style="width:'+Math.max(3,pcn)+'%;background:'+col+'"></i></div><b style="width:62px;text-align:right">'+n+'/'+L.length+' ('+pcn+'%)</b></div>'}
+  h+='<div style="margin-top:6px">'+row("Marcó",sc,"var(--lime)")+row("Encajó",co,"#ff7a6e")+row("Marcaron los dos",bo,"#ffb03a")+'</div><div class="note" style="margin:4px 0 0">Últimos '+L.length+' partidos: '+fx(gf/L.length)+' goles a favor y '+fx(ga/L.length)+' en contra por partido'+(L.length<10?' (solo hay '+L.length+')':'')+'. Resultados observados (BSD), no un pronóstico.</div></div>'});
+ return h}
 function mer(p){
  var e=p.event,m=p.markets,D=S.dd&&S.dd[e.id],c=D&&D.c,L=mk(e,m,c);
- var cats=["Resultado","Goles","Córners","Tarjetas","Tiros","Marcadores","Forma"];
+ var cats=["Resultado","Goles","Córners","Tarjetas","Tiros","Marcadores","Marca","Bajas","Forma"];
  var h='<div data-v60="1"><div class="sec">Mercados</div>';
  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><span class="tg'+(P60.cat=="all"?" on":"")+'" onclick="__P60.ct(\'all\')">Todos</span>'+cats.map(function(k){return '<span class="tg'+(P60.cat==k?" on":"")+'" onclick="__P60.ct(\''+k+'\')">'+k+'</span>'}).join("")+'</div>';
  h+='<input id="p60q" value="'+esc(P60.q)+'" placeholder="Buscar mercado o línea (ej. 2,5, córners)" oninput="__P60.sq(this.value)" style="width:100%;box-sizing:border-box;background:var(--card2);border:1px solid #2a352d;color:var(--tx);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:8px">';
  var q=P60.q.toLowerCase().trim(),n=0;
  if(!q&&(P60.cat=="all"||P60.cat=="Marcadores")){h+=scoresCard(p);n++}
+ if(!q&&(P60.cat=="all"||P60.cat=="Marca")){h+=marcaCard(p);n++}
+ if(!q&&(P60.cat=="all"||P60.cat=="Bajas")){h+=bajasCard(p);n++}
  if(!q&&(P60.cat=="all"||P60.cat=="Forma")){h+=formCard(p);n++}
- if(P60.cat=="Marcadores"||P60.cat=="Forma"){L=[]}
+ if(P60.cat=="Marcadores"||P60.cat=="Forma"||P60.cat=="Marca"||P60.cat=="Bajas"){L=[]}
  L.forEach(function(g,gi){
   if(P60.cat!="all"&&g.cat!=P60.cat)return;
   var ls=g.ls;if(q){var mt=(g.t+" "+g.cat).toLowerCase().indexOf(q)>=0;ls=mt?g.ls:g.ls.filter(function(x){return x.l.toLowerCase().indexOf(q)>=0});if(!ls.length)return}
