@@ -3027,4 +3027,90 @@ var prior60=render;
 render=function(){prior60();try{formBars()}catch(x){}};
 })();
 </script>
+<script>
+/* v61 (aditivo, VISTA PREVIA): en la pestana Mercados de la ficha, al final: (1) Alineacion prevista/confirmada (BSD, con etiqueta),
+   (2) Tarjetas por jugador (faltas, amarillas, arbitro), (3) Datos reales de football-data.co.uk (solo informativos),
+   (4) "Actualizado hace X min" en Bajas y dudas. No toca ninguna funcion anterior ni cambia probabilidades. */
+(function(){
+var Q={fd:{},lu:{},rf:{},sqt:{}};
+var HDR={};
+function nrm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/&/g,"and").replace(/\b(fc|afc|cf|sc|ac|as|ud|cd|sd|rc|fk|sk|club|de|the|hotspur|wanderers|albion|city)\b/g," ").replace(/manchester/g,"man").replace(/nottingham/g,"nott").replace(/wolverhampton/g,"wolves").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim()}
+function same(a,b){a=nrm(a);b=nrm(b);if(!a||!b)return false;if(a==b)return true;if(a.indexOf(b)==0||b.indexOf(a)==0)return Math.min(a.length,b.length)>=4;var x=a.split(" ")[0],y=b.split(" ")[0];return x==y&&x.length>=5&&(a.split(" ").length==1||b.split(" ").length==1)}
+var LGM={"Premier League":"E0","Championship":"E1","League One":"E2","League Two":"E3","National League":"EC","La Liga":"SP1","LaLiga":"SP1","Segunda División":"SP2","Serie A":"I1","Serie B":"I2","Bundesliga":"D1","2. Bundesliga":"D2","Ligue 1":"F1","Ligue 2":"F2","Eredivisie":"N1","Belgian Pro League":"B1","Primeira Liga":"P1","Trendyol Super Lig":"T1","Super League":"G1","Scottish Premiership":"SC0","Scottish Championship":"SC1"};
+var TOP=["E0","SP1","D1","I1","F1","N1","P1","B1","T1","SC0","G1"];
+function csv(t){var L=t.replace(/^\uFEFF/,"").split(/\r?\n/).filter(function(x){return x}),h=L[0].split(","),R=[];for(var i=1;i<L.length;i++){var c=L[i].split(","),o={};for(var j=0;j<h.length;j++)o[h[j]]=c[j];R.push(o)}return R}
+function loadFd(code,cb){var z=Q.fd[code];if(z){if(z.st=="load"){z.cb.push(cb)}else cb(z);return}
+ z=Q.fd[code]={st:"load",cb:[cb],R:[]};
+ get(PROXY61()+"/v60/fd/"+code,function(ok,o){try{if(!ok)throw 0;z.R=csv(o).filter(function(r){return r.FTHG!==""&&r.FTHG!==undefined&&r.HomeTeam});z.st=z.R.length?"ok":"err"}catch(x){z.st="err"}var c=z.cb;z.cb=[];c.forEach(function(f){f(z)})})}
+function PROXY61(){var m=(typeof API=="string"?API:"").match(/^(https?:\/\/[^\/]+)/);return m?m[1]:"https://popitipster-proxy.onrender.com"}
+function codesFor(lg){var c=LGM[lg];return c?[c]:TOP}
+function findTeam(name,codes,cb,i){i=i||0;if(i>=codes.length)return cb(null);loadFd(codes[i],function(z){if(z.st=="ok"){var hit=z.R.filter(function(r){return same(r.HomeTeam,name)||same(r.AwayTeam,name)});if(hit.length){return cb({code:codes[i],R:z.R,name:(same(hit[0].HomeTeam,name)?hit[0].HomeTeam:hit[0].AwayTeam)})}}findTeam(name,codes,cb,i+1)})}
+function tstat(R,nm){var M=R.filter(function(r){return r.HomeTeam==nm||r.AwayTeam==nm}).slice(-10);if(M.length<3)return null;
+ var o={n:M.length,c:0,ca:0,y:0,ya:0,f:0,fa:0,st:0,sta:0},g=function(v){return parseFloat(v)||0};
+ M.forEach(function(r){var h=r.HomeTeam==nm;o.c+=g(h?r.HC:r.AC);o.ca+=g(h?r.AC:r.HC);o.y+=g(h?r.HY:r.AY);o.ya+=g(h?r.AY:r.HY);o.f+=g(h?r.HF:r.AF);o.fa+=g(h?r.AF:r.HF);o.st+=g(h?r.HST:r.AST);o.sta+=g(h?r.AST:r.HST)});
+ for(var k in o)if(k!="n")o[k]/=o.n;return o}
+function fdLoad(p){var e=p.event,z=Q.fd["m"+e.id];if(z)return z;z=Q.fd["m"+e.id]={st:"load"};var lg=e.league_name||"",pend=2;
+ [["h",e.home_team],["a",e.away_team]].forEach(function(t){findTeam(t[1],codesFor(lg),function(r){z[t[0]]=r?{code:r.code,st:tstat(r.R,r.name),nm:r.name,R:r.R}:(codesFor(lg).some(function(c){return Q.fd[c]&&Q.fd[c].st=='err'})?{err:1}:null);if(--pend==0){z.st="ok";if(S.sel==e.id)render()}})});
+ return z}
+function fm(v){return v==null?"-":(Math.round(v*10)/10).toString().replace(".",",")}
+function refLoad(e){var z=Q.rf[e.id];if(z)return z;z=Q.rf[e.id]={st:"load"};
+ get(API+"events/"+e.id+"/",function(ok,o){var rid=null;try{rid=JSON.parse(o).referee_id}catch(x){}if(!rid){z.st="none";if(S.sel==e.id)render();return}
+  get(API+"referees/"+rid+"/",function(ok2,o2){try{if(!ok2)throw 0;z.j=JSON.parse(o2);z.st="ok"}catch(x){z.st="err"}if(S.sel==e.id)render()})});
+ return z}
+function refInfo(z){var j=z.j||{},o={name:j.name||j.full_name||j.short_name||""};
+ function pick(re){for(var k in j){if(re.test(k)&&typeof j[k]=="number")return j[k]}var A=j.aggregates||j.stats||j.averages;if(A&&typeof A=="object")for(var k2 in A){if(re.test(k2)&&typeof A[k2]=="number")return A[k2]}return null}
+ o.m=pick(/^(matches|matches_officiated|total_matches|games)$/i);o.y=pick(/yellow.*(per|avg)|avg.*yellow|yellow_cards_per/i);o.r=pick(/red.*(per|avg)|avg.*red/i);o.f=pick(/foul.*(per|avg)|avg.*foul/i);o.pen=pick(/pen.*(per|avg)|avg.*pen/i);return o}
+function luLoad(e){var z=Q.lu[e.id];if(z&&Date.now()-z.t<120000)return z;z=Q.lu[e.id]={st:"load",t:Date.now()};
+ get(API+"events/"+e.id+"/lineups/",function(ok,o){try{if(!ok)throw 0;var j=JSON.parse(o);z.j=j;z.st="ok"}catch(x){z.st="err"}if(S.sel==e.id)render()});return z}
+function sideP(s){if(!s)return[];var a=s.starters||s.players||s.xi||s.starting||s.lineup||s.starting_xi||[];return Array.isArray(a)?a:[]}
+function pname(x){return x.name||x.short_name||(x.player&&(x.player.short_name||x.player.name))||""}
+function luCard(p){var e=p.event,z=luLoad(e),h='<div class="card" style="margin-top:8px;padding:10px 12px"><b style="font-size:14px">Alineación</b>';
+ if(z.st=="load")return h+'<div class="note">Consultando alineación…</div></div>';if(z.st!="ok"||!z.j)return h+'<div class="note">No se pudo cargar la alineación.</div></div>';
+ var j=z.j,stt=j.lineup_status,L=j.lineups;
+ if(stt=="unavailable"||!L)return h+'<div class="note">Todavía no hay alineación (ni prevista) para este partido. Las oficiales suelen salir en los últimos 45 minutos antes del inicio.</div></div>';
+ var conf=stt=="confirmed",tag=conf?'<span style="background:#1e6b34;color:#fff;border-radius:8px;padding:2px 8px;font-size:11px;margin-left:6px">CONFIRMADA</span>':'<span style="background:#8a5a12;color:#fff;border-radius:8px;padding:2px 8px;font-size:11px;margin-left:6px">PREVISTA (IA, no oficial)</span>';
+ h=h.replace('Alineación</b>','Alineación</b>'+tag);
+ [["home",e.home_team],["away",e.away_team]].forEach(function(t){var s=L[t[0]],P=sideP(s);h+='<div style="margin-top:8px;font-size:13px;font-weight:700">'+esc(t[1])+(s&&s.formation?' <span class="note" style="margin:0">'+esc(s.formation)+'</span>':'')+(!conf&&s&&typeof s.confidence=="number"?' <span class="note" style="margin:0">confianza '+Math.round(s.confidence<=1?s.confidence*100:s.confidence)+'%</span>':'')+'</div>';
+  h+=P.length?'<div class="note" style="margin:3px 0;font-size:12px;line-height:1.5">'+P.map(function(x){return esc(pname(x))+(x.captain?" (C)":"")}).join(" · ")+'</div>':'<div class="note">Sin once publicado.</div>'});
+ var ua=j.unavailable_players;
+ return h+'<div class="note">'+(conf?'Once oficial publicado.':'Once previsto por el modelo de BSD, puede cambiar. Se vuelve a pedir cada 2 minutos y pasa a CONFIRMADA cuando sale la oficial.')+(j.updated_at?' Actualizado: '+new Date(j.updated_at).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'.':'')+'</div></div>'}
+function pcards(p){var e=p.event,h='<div class="card" style="margin-top:8px;padding:10px 12px"><b style="font-size:14px">🟨 Tarjetas por jugador</b>';
+ var rz=refLoad(e),ri=rz.st=="ok"?refInfo(rz):null,rv=S.ref33&&S.ref33[e.id];
+ var fz=fdLoad(p),refY=null,refSrc="";
+ if(ri&&ri.y!=null){refY=ri.y;refSrc="BSD"}else if(rv&&rv.st=="ok"&&rv.ay!=null){refY=rv.ay;refSrc="BSD, últimos "+rv.n+" partidos"}
+ var base=(rv&&rv.st=="ok"&&rv.by!=null)?rv.by:null,fac=(refY!=null&&base)?Math.max(.7,Math.min(1.4,refY/base)):1;
+ h+='<div style="margin-top:6px;font-size:12px" class="note"><b>Árbitro:</b> '+(rz.st=="load"?"consultando…":rz.st=="none"?"la fuente no lo informa todavía":(ri&&ri.name?esc(ri.name):"sin nombre en la fuente"))+(refY!=null?' · media <b>'+fm(refY)+'</b> amarillas por partido ('+refSrc+')'+(base?' frente a '+fm(base)+' de la liga en la muestra':''):(rz.st=="ok"?' · la fuente no da su media de tarjetas':''))+'</div>';
+ var any=false;
+ [[e.home_team_id,e.home_team,e.away_team_id,e.away_team],[e.away_team_id,e.away_team,e.home_team_id,e.home_team]].forEach(function(t){
+  loadPl(t[0]);loadPl(t[2]);var T=S.pl[t[0]],O=S.pl[t[2]];h+='<div style="margin-top:10px;font-size:13px;font-weight:700">'+esc(t[1])+' <span class="note" style="margin:0;font-weight:400">vs '+esc(t[3])+'</span></div>';
+  if(!T||!T.sq||T.n<T.tot){h+='<div class="note">Cargando jugadores… '+(T?T.n+'/'+T.tot:'')+'</div>';return}
+  var rows=[];T.sq.forEach(function(x){var a=T.st[x.id];if(a&&a.pj>=3&&x.availability!="injured"&&x.availability!="suspended")rows.push({x:x,a:a,fpg:a.f/a.pj,ypg:a.y/a.pj})});
+  if(!rows.length){h+='<div class="note">Sin estadísticas de jugadores (BSD no tiene partidos recientes de este equipo).</div>';return}
+  any=true;rows.sort(function(a,b){return b.ypg-a.ypg||b.fpg-a.fpg});
+  var op=[];if(O&&O.sq&&O.n>=O.tot)O.sq.forEach(function(x){var a=O.st[x.id];if(a&&a.pj>=3)op.push({x:x,r:a.ff/a.pj})});op.sort(function(a,b){return b.r-a.r});
+  rows.slice(0,5).forEach(function(r){var pr=1-Math.exp(-r.ypg*fac),dub=r.x.availability=="doubtful";
+   h+='<div class="leg" style="align-items:center;gap:8px;padding:5px 0"><div style="min-width:0"><div style="font-size:13px"><b>'+esc(r.x.short_name||r.x.name)+'</b> <span style="color:var(--mut);font-size:11px">'+esc(r.x.position||"")+'</span>'+(dub?' <span style="color:#ffb03a;font-size:10px">(duda)</span>':'')+'</div><div class="note" style="margin:2px 0;font-size:11px">⚠️ '+fm(r.fpg)+' faltas/partido · 🟨 '+r.a.y+' en '+r.a.pj+' partidos ('+fm(r.ypg)+' por partido)</div></div><div style="text-align:right"><b style="color:'+(pr>=.3?"#ff9b52":"var(--lime)")+';font-size:15px">'+Math.round(pr*100)+'%</b><div class="note" style="margin:0;font-size:10px">amarilla</div></div></div>'});
+  if(op.length&&op[0].r>0)h+='<div class="note" style="font-size:11px;margin-top:4px">Rival que más faltas recibe: '+op.slice(0,2).map(function(o){return esc(o.x.short_name||o.x.name)+' ('+fm(o.r)+'/partido)'}).join(", ")+'. No hay dato de quién marca a quién.</div>'});
+ return h+'<div class="note" style="margin-top:8px">Datos reales de BSD (últimos 8 partidos de liga por jugador, sin bajas ni sancionados). El % es estimación propia: probabilidad de ver al menos una amarilla = 1 − e^(−amarillas por partido'+(refY!=null&&base?' × factor del árbitro '+fm(fac):'')+'). Muestra corta, no cuenta el estilo del rival ni el marcador. Ninguna apuesta es segura.</div></div>'}
+function fdCard(p){var e=p.event,z=fdLoad(p),h='<div class="card" style="margin-top:8px;padding:10px 12px"><b style="font-size:14px">Datos reales football-data.co.uk</b>';
+ if(z.st=="load")return h+'<div class="note">Cargando…</div></div>';
+ var ok=false;
+ [["h",e.home_team],["a",e.away_team]].forEach(function(t){var d=z[t[0]];h+='<div style="margin-top:8px;font-size:13px;font-weight:700">'+esc(t[1])+'</div>';
+  if(d&&d.err){h+='<div class="note">No se pudo cargar football-data (el servidor intermedio no respondió).</div>';return}
+  if(!d||!d.st){h+='<div class="note">'+(d?'Pocos partidos en el archivo.':'Este equipo no está en las ligas que cubre football-data.co.uk.')+'</div>';return}ok=true;var s=d.st;
+  h+='<div class="note" style="margin:3px 0;font-size:12px;line-height:1.6">Últimos '+s.n+' de liga ('+d.code+'), a favor / en contra:<br>⛳ Córners <b>'+fm(s.c)+'</b> / '+fm(s.ca)+' · 🟨 Amarillas <b>'+fm(s.y)+'</b> / '+fm(s.ya)+'<br>⚠️ Faltas <b>'+fm(s.f)+'</b> / '+fm(s.fa)+' · 🎯 Tiros a puerta <b>'+fm(s.st)+'</b> / '+fm(s.sta)+'</div>'});
+ return h+'<div class="note">Medias reales de los CSV públicos (ligas nacionales). Solo informativo: en una prueba con 330 partidos de la Premier 25/26, predecir córners y amarillas con estas medias por equipo NO mejoró a la media simple de la liga (error 2,68 vs 2,63 córners; 1,57 vs 1,56 amarillas), así que no se usan para cambiar ninguna probabilidad.</div></div>'}
+function sqAge(tid){var z=Q.sqt[tid];if(z&&Date.now()-z.t<60000)return z;z=Q.sqt[tid]={t:Date.now(),f:null};
+ get(API+"teams/"+tid+"/squad/",function(ok,o){try{var j=JSON.parse(o);var f=j._popi&&j._popi.fetched_at;if(f){z.f=typeof f=="number"?(f<1e12?f*1000:f):Date.parse(f)}}catch(x){}patchAge()});return z}
+function patchAge(){try{var d=document.querySelectorAll(".note");var p=S.preds&&S.preds.filter(function(x){return x.event.id==S.sel})[0];if(!p)return;
+ for(var i=0;i<d.length;i++){var n=d[i];if(n.textContent.indexOf("Parte de bajas de BSD")==0&&!n.querySelector("[data-v61age]")){var a=Q.sqt[p.event.home_team_id],b=Q.sqt[p.event.away_team_id],t=[a&&a.f,b&&b.f].filter(Boolean);if(!t.length)continue;var mn=Math.max(0,Math.round((Date.now()-Math.min.apply(null,t))/60000));n.insertAdjacentHTML("beforeend",' <b data-v61age="1" style="color:var(--lime)">Actualizado hace '+(mn<1?"menos de 1":mn)+' min</b> (la plantilla se pide de nuevo cada 5 min).')}}}catch(x){}}
+var prior61=detailV;
+detailV=function(){var h=prior61();if(S.selK||!S.sel||S.dtab!="mer")return h;
+ var p=S.preds&&S.preds.filter(function(x){return x.event.id==S.sel})[0];if(!p)return h;
+ sqAge(p.event.home_team_id);sqAge(p.event.away_team_id);
+ return h+'<div data-v61="1"><div class="sec">Plantillas y árbitro</div>'+luCard(p)+pcards(p)+fdCard(p)+'</div>'};
+var tm61=0;function pend(){if(!S.sel||S.dtab!='mer')return false;var p=S.preds&&S.preds.filter(function(x){return x.event.id==S.sel})[0];if(!p)return false;var e=p.event;return [e.home_team_id,e.away_team_id].some(function(i){var T=S.pl[i];return !T||!T.sq||T.n<T.tot})}
+var pr61=render;render=function(){pr61();setTimeout(patchAge,0);if(!tm61&&pend()){tm61=setTimeout(function(){tm61=0;if(pend()||true)render()},1500)}};
+})();
+</script>
 </body></html>
