@@ -3346,3 +3346,102 @@ render();
 
 </script>
 </body></html>
+<script>
+/* v64 (aditivo): la tarjeta "Tarjetas por jugador" ya no se queda cargando.
+   Antes: cada jugador podia tardar ~2 minutos y medio en fallar (26 s x 4 intentos), la tarjeta no ensenaba nada
+   hasta tener los 20, no habia reintento en la vista de Mercados y un equipo pedido nunca se volvia a pedir.
+   Ahora: cada jugador falla en ~14 s con un solo reintento rapido; si un equipo se para, se reintenta solo dos veces
+   y despues la tarjeta ensena lo que haya con boton de reintentar. Con todos los datos, la tarjeta es la misma de v61.
+   No cambia pestanas, probabilidades ni ninguna funcion anterior. */
+(function(){
+var PLQ=[],PLN=0;
+function plpump(){while(PLN<6&&PLQ.length){var j=PLQ.shift();PLN++;j()}}
+function plGet(url,cb){PLQ.push(function(){get(url,function(ok,o){PLN--;cb(ok,o);plpump()},12000)});plpump()}
+function plOne(T,tid,x,att){
+ plGet(API+"players/"+x.id+"/stats/?league_id="+curLid()+"&team_id="+tid+"&limit=10",function(ok2,o2){
+  if(!ok2&&att<1){setTimeout(function(){plOne(T,tid,x,att+1)},2000);return}
+  if(T.st[x.id]!==undefined)return;
+  var a=null;
+  try{if(ok2){var rr=JSON.parse(o2).results||[],r=rr.slice(0,8);
+   if(r.length){a={rows:rr,pj:0,min:0,g:0,sh:0,sot:0,y:0,rd:0,f:0,ff:0};
+    r.forEach(function(z){if(z.minutes_played>0){a.pj++;a.min+=z.minutes_played;a.g+=z.goals||0;a.sh+=z.total_shots||0;a.sot+=z.shots_on_target||0;a.y+=z.yellow_card||0;a.rd+=z.red_card||0;a.f+=z.fouls||0;a.ff+=z.was_fouled||0}});
+    if(!a.pj)a=null}}}catch(x2){a=null}
+  if(!a&&!ok2){T.bad=(T.bad||0)+1;T.fail=T.fail||{};T.fail[x.id]=1}
+  T.st[x.id]=a;T.n++;T.tp=Date.now();
+  if(S.sel&&(S.dtab=="jug"||S.dtab=="mer"))render()});
+}
+loadPl=function(tid){
+ var T=S.pl[tid];
+ if(T){
+  if(T.sq&&T.n>=T.tot&&(T.bad||0)>0&&Date.now()-(T.tp||0)>90000)delete S.pl[tid];else return;
+ }
+ T=S.pl[tid]={sq:null,st:{},n:0,tot:0,bad:0,rt:0,tp:Date.now()};
+ get(API+"teams/"+tid+"/squad/",function(ok,o){
+  try{var j=JSON.parse(o);T.sq=ok?j.players||[]:[]}catch(x){T.sq=[]}
+  var ps=T.sq.filter(function(x){return x.position!="G"}).filter(function(x){return x.availability!="injured"}).slice(0,20);
+  T.tot=ps.length;loadGk(tid,T);
+  ps.forEach(function(x){plOne(T,tid,x,0)});
+  if(!ps.length&&S.sel&&(S.dtab=="jug"||S.dtab=="mer"))render()});
+};
+function plMissing(T){if(!T.sq)return[];return T.sq.filter(function(x){return x.position!="G"&&x.availability!="injured"}).slice(0,20).filter(function(x){return T.st[x.id]===undefined||(T.fail&&T.fail[x.id])})}
+function plRefire(T,tid,att){plMissing(T).forEach(function(x){if(T.fail&&T.fail[x.id]){delete T.fail[x.id];delete T.st[x.id];T.n--}plOne(T,tid,x,att)})}
+setInterval(function(){
+ for(var k in S.pl){var T=S.pl[k];if(!T||!T.sq)continue;if(T.n>=T.tot){if(T.stalled)T.stalled=0;continue}
+  if(Date.now()-(T.tp||0)>20000){
+   if((T.rt||0)<2){T.rt=(T.rt||0)+1;T.tp=Date.now();plRefire(T,+k,1)}
+   else if(!T.stalled){T.stalled=1;if(S.sel&&(S.dtab=="jug"||S.dtab=="mer"))render()}
+  }}
+},5000);
+var RF64={};
+function fm64(v){return v==null?"-":(Math.round(v*10)/10).toString().replace(".",",")}
+function refLoad64(e){var z=RF64[e.id];if(z)return z;z=RF64[e.id]={st:"load"};
+ get(API+"events/"+e.id+"/",function(ok,o){var rid=null;try{rid=JSON.parse(o).referee_id}catch(x){}
+  if(!rid){z.st="none";if(S.sel==e.id)render();return}
+  get(API+"referees/"+rid+"/",function(ok2,o2){try{if(!ok2)throw 0;z.j=JSON.parse(o2);z.st="ok"}catch(x){z.st="err"}if(S.sel==e.id)render()},12000)},12000);
+ return z}
+function refInfo64(z){var j=z.j||{},o={name:j.name||j.full_name||j.short_name||""};
+ function pick(re){for(var k in j){if(re.test(k)&&typeof j[k]=="number")return j[k]}var A=j.aggregates||j.stats||j.averages;if(A&&typeof A=="object")for(var k2 in A){if(re.test(k2)&&typeof A[k2]=="number")return A[k2]}return null}
+ o.m=pick(/^(matches|matches_officiated|total_matches|games)$/i);o.y=pick(/yellow.*(per|avg)|avg.*yellow|yellow_cards_per/i);o.r=pick(/red.*(per|avg)|avg.*red/i);o.f=pick(/foul.*(per|avg)|avg.*foul/i);o.pen=pick(/pen.*(per|avg)|avg.*pen/i);return o}
+function pcards64(p){var e=p.event,h='<b style="font-size:14px">🟨 Tarjetas por jugador</b>';
+ var rz=refLoad64(e),ri=rz.st=="ok"?refInfo64(rz):null,rv=S.ref33&&S.ref33[e.id];
+ var refY=null,refSrc="";
+ if(ri&&ri.y!=null){refY=ri.y;refSrc="BSD"}else if(rv&&rv.st=="ok"&&rv.ay!=null){refY=rv.ay;refSrc="BSD, últimos "+rv.n+" partidos"}
+ var base=(rv&&rv.st=="ok"&&rv.by!=null)?rv.by:null,fac=(refY!=null&&base)?Math.max(.7,Math.min(1.4,refY/base)):1;
+ h+='<div style="margin-top:6px;font-size:12px" class="note"><b>Árbitro:</b> '+(rz.st=="load"?"consultando…":rz.st=="none"?"la fuente no lo informa todavía":(ri&&ri.name?esc(ri.name):"sin nombre en la fuente"))+(refY!=null?' · media <b>'+fm64(refY)+'</b> amarillas por partido ('+refSrc+')'+(base?' frente a '+fm64(base)+' de la liga en la muestra':''):(rz.st=="ok"?' · la fuente no da su media de tarjetas':''))+'</div>';
+ [[e.home_team_id,e.home_team,e.away_team_id,e.away_team],[e.away_team_id,e.away_team,e.home_team_id,e.home_team]].forEach(function(t){
+  var T=S.pl[t[0]],O=S.pl[t[2]];h+='<div style="margin-top:10px;font-size:13px;font-weight:700">'+esc(t[1])+' <span class="note" style="margin:0;font-weight:400">vs '+esc(t[3])+'</span></div>';
+  if(!T||!T.sq){h+='<div class="note">Cargando jugadores…</div>';return}
+  var rows=[];T.sq.forEach(function(x){var a=T.st[x.id];if(a&&a.pj>=3&&x.availability!="injured"&&x.availability!="suspended")rows.push({x:x,a:a,fpg:a.f/a.pj,ypg:a.y/a.pj})});
+  var pend=0,failN=0,noD=0;
+  T.sq.filter(function(x){return x.position!="G"&&x.availability!="injured"}).slice(0,20).forEach(function(x){
+   if(T.st[x.id]===undefined)pend++;else if(T.fail&&T.fail[x.id])failN++;
+   else{var a2=T.st[x.id];if(!(a2&&a2.pj>=3&&x.availability!="suspended"))noD++}});
+  var fal=pend+failN,bits=['Hay '+rows.length+' jugadores con datos suficientes'];
+  if(noD>0)bits.push(noD+' no tienen historial suficiente en BSD o están sancionados');
+  if(fal>0)bits.push('la conexión falló para '+fal+' de '+T.tot);
+  var nota='<div class="note" style="font-size:11px;margin-top:4px">'+bits.join('. ')+'. <span class="chip" data-rt64="'+t[0]+'" style="display:inline-block;margin-left:4px">Reintentar</span></div>';
+  if(!rows.length){h+='<div class="note">'+(fal>0?'No se pudieron cargar los jugadores (falló la conexión, no es que no haya datos).':'Sin estadísticas de jugadores (BSD no tiene partidos recientes de este equipo).')+(fal>0?' <span class="chip" data-rt64="'+t[0]+'" style="display:inline-block;margin-left:4px">Reintentar</span>':'')+'</div>';return}
+  rows.sort(function(a,b){return b.ypg-a.ypg||b.fpg-a.fpg});
+  var op=[];if(O&&O.sq&&O.n>=O.tot)O.sq.forEach(function(x){var a=O.st[x.id];if(a&&a.pj>=3)op.push({x:x,r:a.ff/a.pj})});op.sort(function(a,b){return b.r-a.r});
+  rows.slice(0,5).forEach(function(r){var pr=1-Math.exp(-r.ypg*fac),dub=r.x.availability=="doubtful";
+   h+='<div class="leg" style="align-items:center;gap:8px;padding:5px 0"><div style="min-width:0"><div style="font-size:13px"><b>'+esc(r.x.short_name||r.x.name)+'</b> <span style="color:var(--mut);font-size:11px">'+esc(r.x.position||"")+'</span>'+(dub?' <span style="color:#ffb03a;font-size:10px">(duda)</span>':'')+'</div><div class="note" style="margin:2px 0;font-size:11px">⚠️ '+fm64(r.fpg)+' faltas/partido · 🟨 '+r.a.y+' en '+r.a.pj+' partidos ('+fm64(r.ypg)+' por partido)</div></div><div style="text-align:right"><b style="color:'+(pr>=.3?"#ff9b52":"var(--lime)")+';font-size:15px">'+Math.round(pr*100)+'%</b><div class="note" style="margin:0;font-size:10px">amarilla</div></div></div>'});
+  if(op.length&&op[0].r>0)h+='<div class="note" style="font-size:11px;margin-top:4px">Rival que más faltas recibe: '+op.slice(0,2).map(function(o){return esc(o.x.short_name||o.x.name)+' ('+fm64(o.r)+'/partido)'}).join(", ")+'. No hay dato de quién marca a quién.</div>';
+  h+=nota});
+ return h+'<div class="note" style="margin-top:8px">Datos reales de BSD (últimos 8 partidos de liga por jugador, sin bajas ni sancionados). El % es estimación propia: probabilidad de ver al menos una amarilla = 1 − e^(−amarillas por partido'+(refY!=null&&base?' × factor del árbitro '+fm64(fac):'')+'). Muestra corta, no cuenta el estilo del rival ni el marcador. Ninguna apuesta es segura.</div>'}
+function patch64(){
+ try{
+  if(!S.sel||S.dtab!="mer")return;
+  var p=S.preds&&S.preds.filter(function(x){return x.event.id==S.sel})[0];if(!p)return;
+  var e=p.event,st=[e.home_team_id,e.away_team_id].some(function(i){var T=S.pl[i];return T&&T.stalled&&T.n<T.tot});
+  var cards=document.querySelectorAll(".card"),c=null;
+  for(var i=0;i<cards.length;i++){var b=cards[i].querySelector("b");if(b&&b.textContent.indexOf("🟨 Tarjetas por jugador")==0){c=cards[i];break}}
+  if(!c)return;
+  if(st&&!c.dataset.v64)c.dataset.v64="1";
+  if(st)c.innerHTML=pcards64(p);
+ }catch(x){}
+}
+document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest("[data-rt64]");if(!t)return;var tid=+t.dataset.rt64,T=S.pl[tid];if(!T)return;T.stalled=0;T.rt=0;T.tp=Date.now();plRefire(T,tid,0);render()});
+var pr64=render;render=function(){pr64();setTimeout(patch64,0)};
+})();
+</script>
+
