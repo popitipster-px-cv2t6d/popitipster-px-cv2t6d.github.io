@@ -3445,3 +3445,89 @@ var pr64=render;render=function(){pr64();setTimeout(patch64,0)};
 })();
 </script>
 
+
+<script>
+
+/* v65 (aditivo): historial real de córners en la ficha, pestaña Córners.
+   Idea de GreenGoal a petición de David (WhatsApp 11-dic): tabla "A favor / En contra" con el recuento
+   real de veces que cada equipo superó cada línea en sus últimos 10 partidos con datos (todas las
+   competiciones), más la media. Va debajo de las probabilidades del modelo, que quedan como estaban.
+   No cambia fuentes: usa los mismos eventos y estadísticas de BSD que ya consulta la app.
+   Si un partido no tiene el dato, no cuenta en la muestra; si un equipo no tiene ninguno, se dice. */
+(function(){
+if(window.__corn65)return;window.__corn65=1;
+var C65={side:'m',cache:{}}; /* cache: tid -> {st,evs:[{m,o}],at} */
+function getJSON65(path,cb){get0(API+path,function(ok,txt){try{if(!ok)throw Error('net');cb(JSON.parse(txt))}catch(er){cb(null)}},20000)}
+function loadTeam65(tid,cut,done){
+ var old=C65.cache[tid];
+ if(old&&(old.st=='loading'||Date.now()-old.at<30*60000)){if(old.st=='ok'||old.st=='err')return done&&done();var iv=setInterval(function(){if(C65.cache[tid].st!='loading'){clearInterval(iv);done&&done()}},400);return}
+ var z=C65.cache[tid]={st:'loading',evs:[],at:Date.now()};
+ getJSON65('events/?team_id='+tid+'&status=finished&limit=100',function(j){
+  if(!j||!Array.isArray(j.results)){z.st='err';z.at=Date.now();return done&&done()}
+  var evs=j.results.filter(function(x){return x.status=='finished'&&a26num(x.home_score)&&a26num(x.away_score)&&!x.replaced_by&&!x.extra_time_score&&!x.penalty_shootout&&new Date(x.event_date).getTime()<cut})
+   .sort(function(a,b){return new Date(b.event_date)-new Date(a.event_date)}).slice(0,10);
+  z.evs=evs;
+  if(!evs.length){z.st='ok';z.at=Date.now();return done&&done()}
+  var i=0;(function next(){
+   if(i>=evs.length){z.st=evs.every(function(x){return x._fail})?'err':'ok';z.at=Date.now();return done&&done()}
+   var e=evs[i++],home=e.home_team_id==tid;
+   getJSON65('events/'+e.id+'/stats/',function(s){
+    if(!s)e._fail=1;
+    var st=s&&s.stats,m=st&&st[home?'home':'away'],o=st&&st[home?'away':'home'];
+    e.m=a26num(m&&m.corner_kicks)?m.corner_kicks:null;
+    e.o=a26num(o&&o.corner_kicks)?o.corner_kicks:null;
+    z.done=i;if(S.sel&&S.dtab=='cor')render();next()});
+  })();
+ });
+}
+function mean65(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:null}
+function cell65(arr,l){
+ var n=arr.length;if(!n)return '<td style="padding:6px 4px" class="note">s/d</td>';
+ var hit=arr.filter(function(v){return v>l}).length,p=hit/n*100;
+ var bg=p>=75?'var(--lime)':p>=50?'#e0b23c':'#c9544b';
+ return '<td style="padding:6px 4px"><div style="background:'+bg+';color:#0b0d0c;border-radius:8px;padding:6px 2px;font-weight:700">'+Math.round(p)+'%<div style="font-size:11px;font-weight:600;opacity:.85">'+hit+'/'+n+'</div></div></td>';
+}
+function corn65V(){
+ if(!S.sel)return '';
+ var p=S.preds.filter(function(x){return String(x.event.id)==String(S.sel)})[0];if(!p)return '';
+ var e=p.event,cut=Math.min(Date.now(),new Date(e.event_date).getTime()),tids=[e.home_team_id,e.away_team_id];
+ var h='<div class="sec">Historial real · córners por equipo</div>';
+ /* disparar cargas */
+ var pending=false;
+ tids.forEach(function(tid){var z=C65.cache[tid];if(!z||z.st=='err'){loadTeam65(tid,cut,function(){if(S.sel&&String(S.sel)==String(e.id)&&S.dtab=='cor')render()});pending=true}else if(z.st=='loading')pending=true});
+ var zs=tids.map(function(tid){return C65.cache[tid]});
+ if(pending){
+  var dn=0,tt=0;zs.forEach(function(z){if(z&&z.st=='loading'){dn+=(z.done||0);tt+=10}else if(z&&z.st=='ok'){dn+=10;tt+=10}});
+  return h+'<div class="card"><div class="note">Consultando los últimos 10 partidos de cada equipo en BSD… '+(tt?dn+'/'+tt:'')+'<br>Puede tardar unos segundos la primera vez. Los datos que falten no se inventan.</div></div>';
+ }
+ var err=zs.filter(function(z){return !z||z.st=='err'}).length;
+ if(err)return h+'<div class="card"><div class="note">No se pudo consultar el historial de '+(err==2?'los dos equipos':'un equipo')+'. <a href="#" data-c65retry="1" style="color:var(--lime)">Reintentar</a></div></div>';
+ var side=C65.side,lab=side=='m'?'a favor':'en contra';
+ function vals(z,home){return (z.evs||[]).map(function(x){return x[side]}).filter(function(v){return v!=null})}
+ var hv=vals(zs[0]),av=vals(zs[1]);
+ h+='<div class="card"><div style="margin-bottom:8px">'
+  +'<button class="btn" data-c65side="m" style="border:0;font-family:inherit;display:inline-block;width:auto;padding:7px 11px;margin:2px;'+(side=='m'?'background:var(--lime);color:#0b0d0c':'')+'">A favor</button>'
+  +'<button class="btn" data-c65side="o" style="border:0;font-family:inherit;display:inline-block;width:auto;padding:7px 11px;margin:2px;'+(side=='o'?'background:var(--lime);color:#0b0d0c':'')+'">En contra</button></div>';
+ if(!hv.length&&!av.length)return h+'<div class="note">Sin datos de córners en los últimos 10 partidos de estos equipos.</div></div>';
+ h+='<table style="width:100%;text-align:center;font-size:13px;border-collapse:collapse"><tr><td style="text-align:left" class="note">Córners '+lab+'</td><td><b>'+esc(e.home_team)+'</b></td><td><b>'+esc(e.away_team)+'</b></td></tr>';
+ [2.5,3.5,4.5,5.5,6.5].forEach(function(l){
+  h+='<tr><td style="text-align:left;padding:4px">Más de '+String(l).replace('.',',')+'</td>'+cell65(hv,l)+cell65(av,l)+'</tr>';
+ });
+ var hm=mean65(hv),am=mean65(av);
+ h+='<tr><td style="text-align:left;padding:6px 4px"><b>Media</b></td><td><b>'+(hm==null?'s/d':a26fmt(hm))+'</b><div class="note" style="margin:0">'+(hv.length?'en '+hv.length+' part.':'')+'</div></td><td><b>'+(am==null?'s/d':a26fmt(am))+'</b><div class="note" style="margin:0">'+(av.length?'en '+av.length+' part.':'')+'</div></td></tr></table></div>';
+ h+='<div class="note">Historial real: cuántas veces superó cada línea en sus últimos 10 partidos con el dato (todas las competiciones, antes de este partido). "En contra" son los córners que le sacaron sus rivales. No es una predicción ni una cuota.</div>';
+ return h;
+}
+var dv65=detailV;
+detailV=function(){var h=dv65.apply(this,arguments);if(S.dtab=='cor')h+=corn65V();return h};
+document.addEventListener('click',function(ev){
+ var t=ev.target.closest('[data-c65side],[data-c65retry]');if(!t)return;ev.preventDefault();
+ if(t.dataset.c65side){C65.side=t.dataset.c65side;render();return}
+ if(t.dataset.c65retry){var p=S.preds.filter(function(x){return String(x.event.id)==String(S.sel)})[0];if(!p)return;var e=p.event,cut=Math.min(Date.now(),new Date(e.event_date).getTime());
+  [e.home_team_id,e.away_team_id].forEach(function(tid){var z=C65.cache[tid];if(!z||z.st=='err')delete C65.cache[tid]});render()}
+});
+})();
+
+
+</script>
+
