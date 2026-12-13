@@ -1636,14 +1636,14 @@ render()})();
 </script>
 
 <script>
-/* v43 (aditivo): cuotas reales de The Odds API (plan gratuito, casas de la UE) para los partidos de NBA en los que ESPN no trae cuota (sobre todo dias futuros). No toca nada de lo que ya habia: solo rellena cuando faltan cuotas. Cache de 20 h en el aparato para no gastar el cupo gratis (500 creditos/mes). */
+/* v43 security patch: NBA market odds via the existing proxy, with ESPN first. */
 (function(){
-var OAKEY='55fc5e56a9eed25e6ddd69a01e4cbdf8';
-var OAURL='https://api.the-odds-api.com/v4/sports/basketball_nba/odds/?apiKey='+OAKEY+'&regions=eu&markets=h2h,spreads,totals&oddsFormat=decimal&dateFormat=iso';
+var OAURL=PX+'/v1/nba/odds',OACACHE='nbaOASecure',OATTL=6*3600000;
 S.nbaOA=null;S.nbaOAL=0;
+function oaApply(j){var t=j&&Date.parse(j.fetchedAt),age=Date.now()-t;if(!j||j.status!=='ok'||j.source!=='The Odds API'||!Array.isArray(j.games)||!(age>=-300000&&age<OATTL))return false;S.nbaOA=j.games;return true}
 function loadNbaOA(){if(S.nbaOAL)return;S.nbaOAL=1;
- try{var c=JSON.parse(localStorage.getItem('nbaOA43')||'null');if(c&&c.t&&(Date.now()-c.t)<20*3600*1000&&c.d&&c.d.length){S.nbaOA=c.d;return}}catch(x){}
- get(OAURL,function(ok,o){try{if(!ok)return;var j=JSON.parse(o);if(!j||!j.length)return;S.nbaOA=j;try{localStorage.setItem('nbaOA43',JSON.stringify({t:Date.now(),d:j}))}catch(x){}if(S.tab=='nba'||S.selK=='nba')render()}catch(x){}})}
+ try{if(oaApply(JSON.parse(localStorage.getItem(OACACHE)||'null')))return}catch(x){}
+ get0(OAURL,function(ok,o){try{if(!ok)return;var j=JSON.parse(o);if(!oaApply(j))return;try{localStorage.setItem(OACACHE,JSON.stringify(j))}catch(x){}if(S.tab=='nba'||S.selK=='nba')render()}catch(x){}},16000)}
 function normOA(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 var OAPREF=['pinnacle','marathonbet','williamhill','unibet_se','betsson','nordicbet','coolbet','sport888','tipico_de','betfair_ex_eu'];
 function oaBk(bks){if(!bks||!bks.length)return null;var i,b;for(i=0;i<OAPREF.length;i++){b=bks.filter(function(x){return x.key==OAPREF[i]&&x.markets&&x.markets.some(function(m){return m.key=='h2h'})})[0];if(b)return b}return bks.filter(function(x){return x.markets&&x.markets.some(function(m){return m.key=='h2h'})})[0]||null}
