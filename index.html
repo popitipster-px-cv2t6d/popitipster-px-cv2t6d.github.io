@@ -3531,3 +3531,54 @@ document.addEventListener('click',function(ev){
 
 </script>
 
+
+<script>
+(function(){
+'use strict';
+var CSS=".p66-eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#b5c0b7}.p66-board{border:1px solid #334337;border-radius:15px;overflow:hidden;margin-top:8px;background:#18201b}.p66-scorehead{position:relative;display:grid;grid-template-columns:1fr 1fr;text-align:center;background:linear-gradient(110deg,#203322,#19241c 48%,#2b261b);padding:13px 6px 10px}.p66-vs{position:absolute;left:50%;top:33px;transform:translateX(-50%);font-size:10px;color:#b5c0b7}.p66-badge{width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 5px}.p66-scorehead strong,.p66-scorehead small{display:block}.p66-scorehead small{font-size:10px;letter-spacing:.7px;text-transform:uppercase}.p66-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.p66-table th{font-weight:500;color:#c4cdc5;font-size:12px;width:44%}.p66-table td{text-align:center;font-weight:700;width:28%}.p66-table td,.p66-table th{border-bottom:1px solid #2a372d;padding:5px 2px}.p66-table tr:last-child>*{border-bottom:0}.p66-value{color:#d0f698}.p66-base{display:block;text-align:center;border-top:1px solid #2a372d;font-size:11px;padding:6px}.p66-pick{margin-top:13px;border:1px solid #3b4236;border-radius:15px;overflow:hidden;background:#18201b}.p66-pickhead{padding:10px 11px;display:flex;justify-content:space-between;align-items:center;gap:8px}.p66-pickhead strong{display:block;font-size:15px}.p66-pass{padding:5px 8px;border-radius:7px;background:#483821;color:#ffdb99;font-size:12px;font-weight:750;white-space:nowrap}.p66-split{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #394337}.p66-split div{padding:8px 11px;font-size:12px}.p66-split div+div{border-left:1px solid #394337}.p66-split b{display:block;margin-bottom:2px;color:#d0f698}.p66-split div+div b{color:#ffdb99}.p66-foot{text-align:center;margin-top:9px;font-size:11px;color:#b5c0b7}.p66-table tr.divider>*{border-top:1px solid #465a43}.p66-cross{margin-top:8px;padding:8px 10px;border-left:2px solid #91ae6e;background:#1c291f;color:#d3ded3;font-size:12px}.p66-cross b{color:#d0f698}.p66{margin:14px 0}.p66-table td small{display:block;font-size:10px;color:var(--mut)}.p66-logo{position:relative;width:42px;height:42px;margin:0 auto 5px;display:grid;place-items:center;border-radius:8px;color:#b6f23a;font-weight:800}.p66-logo img{object-fit:contain;position:absolute;inset:0;background:#203025;border-radius:5px}.p66-scorehead strong{padding:0 5px;overflow-wrap:anywhere}.p66-cross b{color:#d0f698}";
+var lists={},stats={},seq=[],active=0,expiry=10*60*1000, before=detailV;
+function number(x){return typeof x==='number'&&isFinite(x)&&x>=0}
+function id(x){return /^\d+$/.test(String(x))?String(x):''}
+function affected(mid){return String(S.sel)===String(mid)&&!S.selK&&S.dtab==='gen'}
+function repaint(mid){if(affected(mid))setTimeout(function(){if(affected(mid))render()},0)}
+function drain(){while(active<3&&seq.length){active++;seq.shift()()}}
+function read(cache,k,path,mid,validate){var z=cache[k];if(z&&(z.state==='loading'||Date.now()-z.at<expiry)){if(z.state==='loading')z.watch[mid]=true;return z}
+ z=cache[k]={state:'loading',watch:{}};z.watch[mid]=true;seq.push(function(){get0(API+path,function(ok,t){try{if(!ok)throw Error();var data=JSON.parse(t);if(!validate(data))throw Error();z.data=data;z.state='ok'}catch(e){z.state='error'}z.at=Date.now();active--;drain();Object.keys(z.watch).forEach(repaint);z.watch={}},12000)});drain();return z}
+function team(tid,lid,side,cut,mid){var list=read(lists,tid,'events/?team_id='+tid+'&status=finished&limit=100',mid,function(x){return !!x&&Array.isArray(x.results)});
+ var o={state:list.state,events:[],g:0,e:0,p:0,gf:0,gc:0,cf:[],cc:[],ca:[],pending:0,errors:0};if(list.state!=='ok')return o;
+ var seen={};o.events=list.data.results.filter(function(x){return id(x.id)&&String(x[side+'_team_id'])===tid&&String(x.league_id)===lid&&x.status==='finished'&&number(x.home_score)&&number(x.away_score)&&!x.replaced_by&&!x.extra_time_score&&!x.penalty_shootout&&Date.parse(x.event_date)<cut&&!seen[x.id]&&(seen[x.id]=true)}).sort(function(a,b){return Date.parse(b.event_date)-Date.parse(a.event_date)}).slice(0,5);
+ if(o.events.length){var other=side==='home'?'away':'home';o.events.forEach(function(x){var f=x[side+'_score'],c=x[other+'_score'];o.gf+=f;o.gc+=c;o[f>c?'g':f<c?'p':'e']++;
+ var k=id(x.id),z=read(stats,k,'events/'+k+'/stats/',mid,function(v){return !!v&&typeof v==='object'&&Object.prototype.hasOwnProperty.call(v,'stats')});if(z.state==='loading'){o.pending++;return}if(z.state==='error'){o.errors++;return}
+ var s=z.data.stats||{},m=s[side]||{},r=s[other]||{};if(number(m.corner_kicks))o.cf.push(m.corner_kicks);if(number(r.corner_kicks))o.cc.push(r.corner_kicks);if(number(m.yellow_cards))o.ca.push(m.yellow_cards)})}
+ return o}
+function style(){if(document.getElementById('popi66-css'))return;var s=document.createElement('style');s.id='popi66-css';s.textContent=CSS;document.head.appendChild(s)}
+function numcell(z,k){return z.state==='loading'?'…':z.events.length?String(z[k]):'s/d'}
+function average(z,k){var a=z[k];if(!a.length)return z.state==='loading'||z.pending?'…':'s/d';var n=a.reduce(function(s,x){return s+x},0)/a.length;return n.toFixed(1).replace('.',',')+(a.length<5?'<small>n='+a.length+'</small>':'')}
+function crest(tid,name){return '<div class="p66-logo">'+esc(ini(name))+'<img alt="" width="42" height="42" src="'+PX+'/img/team/'+tid+'/" onerror="this.remove()"></div>'}
+function row(a,title,b){return '<tr><td>'+a+'</td><th scope="row">'+title+'</th><td>'+b+'</td></tr>'}
+function five(z,k){var a=z[k];return a.length?'<b>'+a.filter(function(n){return n>=5}).length+'/'+a.length+'</b>':null}
+function evidence(p,h,a){var e=p.event,r=p.markets.match_result||{},home=number(r.prob_home)&&number(r.prob_away)&&number(r.prob_draw)&&r.prob_home>r.prob_away&&r.prob_home>r.prob_draw,away=number(r.prob_home)&&number(r.prob_away)&&number(r.prob_draw)&&r.prob_away>r.prob_home&&r.prob_away>r.prob_draw;
+ var t=home?h:a,o=home?a:h,side=home?'en casa':'fuera',os=home?'fuera':'en casa',n=t.events.length,m=o.events.length,name=home?e.home_team:e.away_team,opp=home?e.away_team:e.home_team;
+ var title=home||away?'Gana '+esc(name):'Sin favorito claro';var windows=(home||away)&&n>=5&&m>=5,support=windows&&t.g>=3,opposed=windows&&o.p<=1,verdict=support&&!opposed?'A favor en forma':'Sin pick';
+ if(!windows&&(h.state==='loading'||a.state==='loading'))verdict='Consultando…';
+ var yes=n&& (home||away)?esc(name)+' ganó '+t.g+' de '+n+' '+side+'.':'Sin datos suficientes para valorar la victoria.';
+ var no=m&& (home||away)?(o.p===0?esc(opp)+' no perdió en '+m+' '+os+'.':esc(opp)+' evitó la derrota en '+(m-o.p)+' de '+m+' '+os+'.'):'Sin datos suficientes del rival.';
+ return '<section class="p66-pick"><div class="p66-pickhead"><div><div class="p66-eyebrow">Favorito 1X2 · revisión por forma</div><strong>'+title+'</strong></div><span class="p66-pass">'+verdict+'</span></div><div class="p66-split"><div><b>A favor</b>'+yes+'</div><div><b>En contra</b>'+no+'</div></div></section><div class="p66-foot">Filtro orientativo: exige 5 por lado, al menos 3 victorias del favorito y 2 derrotas del rival en su condición. No cambia el modelo ni valida una apuesta.</div>'}
+function panel(p){var e=p.event,hid=id(e.home_team_id),aid=id(e.away_team_id),lid=id(e.league_id),mid=id(e.id),date=Date.parse(e.event_date);if(!hid||!aid||!lid||!mid||!isFinite(date))return '';
+ var cut=Math.min(Date.now(),date),h=team(hid,lid,'home',cut,mid),a=team(aid,lid,'away',cut,mid),ha=five(h,'cf'),ac=five(a,'cc');
+ var r='<div class="p66" data-p66="'+mid+'"><div class="p66-eyebrow">Forma local / visitante</div><section class="p66-board"><div class="p66-scorehead"><div>'+crest(hid,e.home_team)+'<strong>'+esc(e.home_team)+'</strong><small>En casa'+(h.state==='ok'?' · '+h.events.length+' partidos':'')+'</small></div><span class="p66-vs">VS</span><div>'+crest(aid,e.away_team)+'<strong>'+esc(e.away_team)+'</strong><small>Fuera de casa'+(a.state==='ok'?' · '+a.events.length+' partidos':'')+'</small></div></div><table class="p66-table">';
+ [['g','Victorias'],['e','Empates'],['p','Derrotas'],['gf','Goles a favor'],['gc','Goles en contra']].forEach(function(f){r+=row(numcell(h,f[0]),f[1],numcell(a,f[0]))});
+ [['cf','Córners a favor / p.'],['cc','Córners en contra / p.'],['ca','Amarillas / p.']].forEach(function(f){r+=row(average(h,f[0]),f[1],average(a,f[0]))});
+ var busy=h.state==='loading'||a.state==='loading'||h.pending||a.pending,bad=h.state==='error'||a.state==='error'||h.errors||a.errors;
+ r+='</table><small class="p66-base">Hasta 5 partidos de la competición en cada condición · BSD'+(busy?' · Cargando…':'')+'</small></section>';
+ if(bad)r+='<p class="p66-foot">No se pudieron cargar todos los datos. <button type="button" class="tg" data-p66-retry="'+mid+'">Reintentar</button></p>';
+ if(!busy&&!bad&&(!h.events.length||!a.events.length))r+='<p class="p66-foot">No hay historial utilizable para uno o ambos equipos.</p>';
+ if(!busy&&!bad&&h.events.length&&a.events.length&&(!ha||!ac))r+='<p class="p66-foot">BSD no trae los dos datos de córners para hacer el cruce.</p>';
+ if(ha&&ac)r+='<div class="p66-cross"><b>Cruce de córners · línea 4,5</b><br>'+esc(e.home_team)+' sacó 5 o más en '+ha+' en casa. '+esc(e.away_team)+' concedió 5 o más en '+ac+' fuera.</div>';
+ return r+evidence(p,h,a)+'</div>'}
+detailV=function(){var h=before.apply(this,arguments);if(!S.sel||S.selK||S.dtab!=='gen')return h;var p=S.preds.find(function(x){return String(x.event.id)===String(S.sel)});if(!p)return h;
+ try{style();var start=h.indexOf('<div class="tabs2"'),i=h.indexOf('</div>',start);if(start<0||i<0)return h;i+=6;return h.slice(0,i)+panel(p)+h.slice(i)}catch(e){return h}};
+document.addEventListener('click',function(e){var b=e.target.closest('[data-p66-retry]');if(!b||!affected(b.dataset.p66Retry))return;[lists,stats].forEach(function(c){Object.keys(c).forEach(function(k){if(c[k].state==='error')delete c[k]})});render()});
+})();
+
+</script>
