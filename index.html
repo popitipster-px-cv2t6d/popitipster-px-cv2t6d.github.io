@@ -3345,6 +3345,226 @@ render();
 })();
 
 </script>
+<style id="css69">
+[data-v59-root]{display:none} body.v69classic [data-v59-root]{display:block}
+.pj69{border:1px solid #ac62ff;border-radius:14px;padding:11px;background:linear-gradient(145deg,#241138,#171024 45%);box-shadow:0 0 15px rgba(114,44,175,.33);margin-top:10px;color:#f6efff}
+.pj69 small{color:#dda7ff;letter-spacing:1px;font-weight:750;font-size:10px;text-transform:uppercase}
+.pj69 .pj69-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pj69 h3{font-size:20px;margin:2px 0 0;color:#fff}
+.pj69 .pj69-sub{color:#dcb4ff;font-weight:700;font-size:13px;margin-top:2px}
+.pj69 .pj69-face{position:relative;width:58px;height:58px;flex:0 0 58px;border:2px solid #b16cf9;border-radius:50%;background:#371e54;overflow:visible}
+.pj69 .pj69-face img.pj69-ph{width:100%;height:100%;object-fit:cover;border-radius:50%;background:#371e54}
+.pj69 .pj69-face img.pj69-cr{position:absolute;right:-4px;bottom:-3px;width:22px;height:22px;object-fit:contain;background:#222033;border:1px solid #b16cf9;border-radius:50%}
+.pj69 .pj69-mets{display:grid;grid-template-columns:1.42fr 1fr 1fr 1fr;gap:5px;margin:11px 0}
+.pj69 .pj69-mets>div{padding:5px 4px;background:#2c1e41;border-radius:7px;text-align:center}
+.pj69 .pj69-mets b{display:block;font-size:14px;color:#d0ff7f}
+.pj69 .pj69-mets b i{font-style:normal;font-size:10px}
+.pj69 .pj69-mets small{display:block;font-size:9px;color:#d2bedf;letter-spacing:0;text-transform:none;font-weight:400}
+.pj69 .pj69-chart{background:#120b21;padding:8px;border-radius:9px;margin-top:4px}
+.pj69 .pj69-cols{position:relative;display:grid;grid-template-columns:repeat(10,1fr);margin-top:8px;gap:3px}
+.pj69 .pj69-col{text-align:center;min-width:0}
+.pj69 .pj69-plot{height:110px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #63478d}
+.pj69 .pj69-bar{position:relative;width:78%;border-radius:4px 4px 0 0;min-height:2px}
+.pj69 .pj69-bar b{position:absolute;top:-15px;left:0;width:100%;font-size:10px;font-weight:700;color:#f6efff}
+.pj69 .pj69-ok{background:linear-gradient(#d9ff83,#87cc37)}
+.pj69 .pj69-no{background:linear-gradient(#ff8a8d,#d84c63)}
+.pj69 .pj69-col strong{font-size:8px;display:block;color:#e9dcf5}
+.pj69 .pj69-col em{font-style:normal;font-size:8px;display:block;color:#d2bedf}
+.pj69 .pj69-dash{position:absolute;z-index:2;left:0;right:0;border-top:1px dashed #e0c8fc}
+.pj69 .pj69-dash span{position:absolute;right:-4px;top:-9px;background:#8641d4;border-radius:5px;padding:1px 4px;font-size:9px;color:#fff}
+.pj69 .pj69-leg{font-size:9px;color:#d2bedf;margin-top:6px;display:block}
+.pj69 .pj69-leg i{font-style:normal;color:#ccfc80}
+.pj69 .pj69-leg i.r{color:#ff858f;margin-left:10px}
+.pj69 .pj69-row{display:grid;grid-template-columns:1fr 58px 40px;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #573478;font-size:12px}
+.pj69 .pj69-row:last-of-type{border:none}
+.pj69 .pj69-row strong{color:#d0ff7f;text-align:right}
+.pj69 .pj69-mini{display:flex;align-items:flex-end;gap:2px;height:24px}
+.pj69 .pj69-mini i{width:4px;border-radius:1px}
+.pj69 .pj69-price{display:flex;justify-content:space-between;gap:7px;color:#e0cfee;font-size:11px;margin:9px 0 0}
+.pj69 .pj69-ln{display:inline-block;padding:2px 7px;margin-left:4px;background:#3f2363;border-radius:5px;color:#eee0fc;font-size:11px}
+.pj69 .tg{cursor:pointer}
+</style>
+<script>
+/* v69 (aditivo, PRIVADO): fichas de jugador con grafico neon dentro de las secciones ya existentes (sin pestañas nuevas).
+   NBA: sustituye visualmente el bloque "Props de jugadores" al final de la pestaña NBA (v59 queda oculto, no borrado), mismos datos ESPN.
+   Futbol: tarjeta al inicio de la pestaña Jugadores de la ficha de partido, con los datos BSD que la app ya carga (minutos reales).
+   Lineas siempre manuales con - / +; sin cuotas de casa (no hay fuente gratuita verificada); fotos reales solo NBA (ESPN), en futbol escudo del club. */
+(function(){
+function f1(v){return (Math.round(v*10)/10).toFixed(1).replace(".",",")}
+function ddm(iso){var d=new Date(iso);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)}
+function autoL(a){if(!a.length)return 0.5;var m=a.reduce(function(x,y){return x+y},0)/a.length;return Math.max(0.5,Math.floor(m-0.5)+0.5)}
+function med(a){var q=a.slice().sort(function(x,y){return x-y}),n=q.length;return n?(n%2?q[(n-1)/2]:(q[n/2-1]+q[n/2])/2):0}
+function chart69(vals,meta,L){
+ var seq=vals.slice(0,10).reverse(),mseq=meta.slice(0,10).reverse();
+ var mx=Math.max.apply(null,seq.concat([Math.ceil(L+0.5),1]));
+ var cols=seq.map(function(v,i){var hit=v>L,m=mseq[i];
+  return '<div class="pj69-col"><div class="pj69-plot"><div class="pj69-bar '+(hit?"pj69-ok":"pj69-no")+'" style="height:'+Math.max(2,v/mx*100)+'%"><b>'+v+'</b></div></div><strong>'+esc(m.o)+'</strong><em>'+ddm(m.d)+'</em></div>'}).join("");
+ var ly=110*(1-L/mx);
+ return '<div class="pj69-chart"><small>Últimos '+seq.length+' · línea manual</small><div class="pj69-cols"><div class="pj69-dash" style="top:'+(8+ly)+'px"><span>'+f1(L)+'</span></div>'+cols+'</div><span class="pj69-leg"><i>■</i> Superó la línea <i class="r">■</i> No la superó</span></div>'}
+function mets69(vals,L){
+ var l10=vals.slice(0,10),l5=vals.slice(0,5);
+ var h=l10.filter(function(v){return v>L}).length,h5=l5.filter(function(v){return v>L}).length;
+ var avg=l10.reduce(function(a,b){return a+b},0)/l10.length;
+ return '<div class="pj69-mets"><div><b>'+h+'/'+l10.length+' <i>'+Math.round(100*h/l10.length)+'%</i></b><small>Superó la línea</small></div><div><b>'+f1(avg)+'</b><small>Media</small></div><div><b>'+f1(med(l10))+'</b><small>Mediana</small></div><div><b>'+h5+'/'+l5.length+'</b><small>Últimos 5</small></div></div>'}
+function mini69(vals,L){
+ var seq=vals.slice(0,10).reverse(),mx=Math.max.apply(null,seq.concat([1]));
+ return '<div class="pj69-mini">'+seq.map(function(v){return '<i class="'+(v>L?"pj69-ok":"pj69-no")+'" style="height:'+Math.max(2,Math.round(v/mx*21))+'px"></i>'}).join("")+'</div>'}
+function face69(key,fb){
+ var f=FACES69[key];
+ return '<div class="pj69-face"><img class="pj69-ph" src="'+esc(f?f.u:fb)+'" alt="" style="'+(f?'':'object-fit:contain;padding:6px')+'" onerror="this.remove()"></div>'}
+function attr69(key){
+ var f=FACES69[key];if(!f)return '';
+ var lu=f.lu||f.page;
+ return '<div style="font-size:8px;color:#a893c2;margin-top:4px">Foto: <a href="'+f.page+'" target="_blank" rel="noopener" style="color:#a893c2">'+esc(f.by)+' · Wikimedia Commons</a> · <a href="'+lu+'" target="_blank" rel="noopener" style="color:#a893c2">'+esc(f.lic)+'</a> · recorte circular'+(f.crop?' de imagen ya recortada':'')+'</div>'}
+function step69(who,L){return '<span style="display:inline-flex;align-items:center;gap:8px;margin-top:6px"><span class="tg" onclick="__'+who+'.ln(-1)" style="font-size:16px;padding:2px 9px">−</span><span class="pj69-ln">'+f1(L)+'</span><span class="tg" onclick="__'+who+'.ln(1)" style="font-size:16px;padding:2px 9px">+</span></span>'}
+
+/* ---------- NBA (sustituye la vista del bloque v59, mismo sitio) ---------- */
+/* v69: site.api.espn.com falla en algunas redes; site.web.api.espn.com sirve el mismo API. Reescritura transparente para los bloques anteriores (v59, v43b) sin tocar su codigo. */
+var _get69=get; get=function(u,f,ms){return _get69(String(u).replace("https://site.api.espn.com/","https://site.web.api.espn.com/"),f,ms)};
+window.__face69=function(im){try{im.onerror=null;im.style.objectFit='contain';im.style.padding='6px';im.src=im.getAttribute('data-fb')}catch(x){}};
+var FACES69={"nba:4871144": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Alperen_%C5%9Eeng%C3%BCn.png/250px-Alperen_%C5%9Eeng%C3%BCn.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Turkish Basketball Federation", "lic": "CC BY 3.0", "page": "https://commons.wikimedia.org/wiki/File%3AAlperen_%C5%9Eeng%C3%BCn.png", "crop": 0, "lu": "https://creativecommons.org/licenses/by/3.0/"}, "fut:1260": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Borja_iglesias_2019001_%28cropped%29.jpg/250px-Borja_iglesias_2019001_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "CorreoTelevisión Santiago de Compostela", "lic": "CC BY-SA 4.0", "page": "https://commons.wikimedia.org/wiki/File%3ABorja_iglesias_2019001_%28cropped%29.jpg", "crop": 1, "lu": "https://creativecommons.org/licenses/by-sa/4.0/"}, "fut:1285": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Club_Atl%C3%A9tico_Osasuna_%28temp_22-23%29_Kike_Garc%C3%ADa%2C_foto_2.jpg/250px-Club_Atl%C3%A9tico_Osasuna_%28temp_22-23%29_Kike_Garc%C3%ADa%2C_foto_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "CAOsasuna (CA Osasuna, trabajo propio)", "lic": "CC BY-SA 4.0", "page": "https://commons.wikimedia.org/wiki/File%3AClub_Atl%C3%A9tico_Osasuna_%28temp_22-23%29_Kike_Garc%C3%ADa%2C_foto_2.jpg", "crop": 0, "lu": "https://creativecommons.org/licenses/by-sa/4.0/"}, "fut:3514": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Couhaib_driouech-1772637324_%28cropped%29.JPG/250px-Couhaib_driouech-1772637324_%28cropped%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Hans Reefman", "lic": "CC BY-SA 4.0", "page": "https://commons.wikimedia.org/wiki/File%3ACouhaib_driouech-1772637324_%28cropped%29.JPG", "crop": 1, "lu": "https://creativecommons.org/licenses/by-sa/4.0/"}, "fut:1266": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Ferran_Jutgl%C3%A0_-_UE_Sant_Andreu.jpg/250px-Ferran_Jutgl%C3%A0_-_UE_Sant_Andreu.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Marc Sant", "lic": "CC BY-SA 2.0", "page": "https://commons.wikimedia.org/wiki/File%3AFerran_Jutgl%C3%A0_-_UE_Sant_Andreu.jpg", "crop": 0, "lu": "https://creativecommons.org/licenses/by-sa/2.0/"}, "nba:2991230": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Fred_VanVleet_%2851915270294%29_%28cropped%29.jpg/250px-Fred_VanVleet_%2851915270294%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Erik Drost", "lic": "CC BY 2.0", "page": "https://commons.wikimedia.org/wiki/File%3AFred_VanVleet_%2851915270294%29_%28cropped%29.jpg", "crop": 1, "lu": "https://creativecommons.org/licenses/by/2.0/"}, "fut:1259": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Iago_Aspas_2015.JPG/250px-Iago_Aspas_2015.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Roi González Villa", "lic": "CC BY-SA 4.0", "page": "https://commons.wikimedia.org/wiki/File%3AIago_Aspas_2015.JPG", "crop": 0, "lu": "https://creativecommons.org/licenses/by-sa/4.0/"}, "nba:4397189": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Jalen_Smith_at_the_line_%28cropped%29.jpg/250px-Jalen_Smith_at_the_line_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Alexander Jonesi (recorte: Shakeydeal33)", "lic": "CC BY-SA 2.0", "page": "https://commons.wikimedia.org/wiki/File%3AJalen_Smith_at_the_line_%28cropped%29.jpg", "crop": 1, "lu": "https://creativecommons.org/licenses/by-sa/2.0/"}, "nba:4871145": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Josh_Giddey_2022.jpg/250px-Josh_Giddey_2022.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Erik Drost", "lic": "CC BY 2.0", "page": "https://commons.wikimedia.org/wiki/File%3AJosh_Giddey_2022.jpg", "crop": 0, "lu": "https://creativecommons.org/licenses/by/2.0/"}, "nba:2595516": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Norman_Powell_and_Malik_Marquetti_%28cropped%29.jpg/250px-Norman_Powell_and_Malik_Marquetti_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Neon Tommy", "lic": "CC BY-SA 2.0", "page": "https://commons.wikimedia.org/wiki/File%3ANorman_Powell_and_Malik_Marquetti_%28cropped%29.jpg", "crop": 1, "lu": "https://creativecommons.org/licenses/by-sa/2.0/"}, "fut:1279": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Tyrhys_Dolan_October_2017_%28cropped%29.jpg/250px-Tyrhys_Dolan_October_2017_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Kane Brooker", "lic": "CC BY 2.0", "page": "https://commons.wikimedia.org/wiki/File%3ATyrhys_Dolan_October_2017_%28cropped%29.jpg", "crop": 1, "lu": "https://creativecommons.org/licenses/by/2.0/"}, "fut:1264": {"u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Williot_Swedberg_%28Sweden_U21_starting_XI_vs_Moldova_U21%2C_13_October_2023%29.jpg/250px-Williot_Swedberg_%28Sweden_U21_starting_XI_vs_Moldova_U21%2C_13_October_2023%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", "by": "Amanda Ai", "lic": "Public domain", "page": "https://commons.wikimedia.org/wiki/File%3AWilliot_Swedberg_%28Sweden_U21_starting_XI_vs_Moldova_U21%2C_13_October_2023%29.jpg", "crop": 0, "lu": ""}};
+var N9={sb:null,sbL:0,g:null,gm:{},pl:null,logs:{},stat:"AST",line:null,lineFor:""};
+var N9S={PTS:"Puntos",REB:"Rebotes",AST:"Asistencias","3PM":"Triples",PR:"Puntos+Rebotes",PA:"Puntos+Asist.",PRA:"P+R+A"};
+function n9ds(o){var d=new Date(Date.now()-o*864e5);return d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)}
+function n9gi(e){var c=e.competitions[0].competitors;return{h:c.filter(function(x){return x.homeAway=="home"})[0],a:c.filter(function(x){return x.homeAway=="away"})[0]}}
+function n9sb(){if(N9.sbL)return;N9.sbL=1;N9.sb=[];var n=2;
+ [0,1].forEach(function(o){get("https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates="+n9ds(o),function(ok,t){
+  try{if(ok)JSON.parse(t).events.forEach(function(e){if(!N9.sb.some(function(x){return x.id==e.id}))N9.sb.push(e)})}catch(x){}
+  if(--n==0){N9.sb.sort(function(a,b){return new Date(a.date)-new Date(b.date)});if(S.tab=="nba"&&!S.sel)render()}})})}
+function n9game(e){if(N9.gm[e.id])return;N9.gm[e.id]={st:"loading",pl:[],inj:[]};
+ get("https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="+e.id,function(ok,t){var g=N9.gm[e.id];
+  try{var j=JSON.parse(t),seen={};
+   (j.leaders||[]).forEach(function(tl){(tl.leaders||[]).forEach(function(c){(c.leaders||[]).slice(0,3).forEach(function(l){var a=l.athlete;if(a&&!seen[a.id]){seen[a.id]=1;g.pl.push({id:a.id,n:a.displayName,tm:tl.team.abbreviation,logo:tl.team.logo,pos:a.position&&a.position.abbreviation||""})}})})});
+   (j.injuries||[]).forEach(function(ti){(ti.injuries||[]).forEach(function(i){g.inj.push({tm:ti.team.abbreviation,n:i.athlete.displayName,s:i.status})})});
+   g.st="ok"}catch(x){g.st="err"}
+  if(S.tab=="nba"&&!S.sel)render()})}
+function n9log(id){if(N9.logs[id])return;N9.logs[id]="loading";
+ get("https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/"+id+"/gamelog",function(ok,t){
+  try{var r=JSON.parse(t),labs=r.labels,ev=r.events,rows=[];
+   r.seasonTypes.forEach(function(st){if(!/Regular/.test(st.displayName))return;st.categories.forEach(function(c){c.events.forEach(function(g){var d={};labs.forEach(function(l,i){d[l]=g.stats[i]});if(ev[g.eventId])rows.push({dt:ev[g.eventId].gameDate,opp:ev[g.eventId].opponent.abbreviation,d:d})})})});
+   rows.sort(function(a,b){return a.dt<b.dt?1:-1});N9.logs[id]=rows}catch(x){N9.logs[id]="err"}
+  if(S.tab=="nba"&&!S.sel)render()})}
+function n9val(d,k){var p=+d.PTS||0,r=+d.REB||0,a=+d.AST||0;
+ if(k=="PTS")return p;if(k=="REB")return r;if(k=="AST")return a;if(k=="3PM")return parseInt(String(d["3PT"]).split("-")[0])||0;
+ if(k=="PR")return p+r;if(k=="PA")return p+a;return p+r+a}
+function n9card(e,pl){
+ var rows=N9.logs[pl.id];
+ if(rows=="loading"||!rows)return '<div class="note">Cargando partidos reales (ESPN)…</div>';
+ if(rows=="err"||!rows.length)return '<div class="note">ESPN no devuelve partidos de este jugador.</div>';
+ var vals=rows.map(function(r){return n9val(r.d,N9.stat)}),meta=rows.map(function(r){return{o:r.opp,d:r.dt}});
+ if(N9.line==null||N9.lineFor!=pl.id+N9.stat){N9.line=autoL(vals);N9.lineFor=pl.id+N9.stat}
+ var L=N9.line,gi=n9gi(e),tm=pl.tid==gi.h.team.id?gi.h:gi.a;
+ var h='<div class="pj69" data-v69card="nba"><div class="pj69-head"><div><small>'+esc(tm.team.displayName)+' · '+esc(pl.pos||"NBA")+'</small><h3>'+esc(pl.n)+'</h3><div class="pj69-sub">'+esc(N9S[N9.stat])+' · Más de '+f1(L)+'</div><div style="font-size:10px;color:#dfcdee;margin-top:4px">Línea manual (no es de ninguna casa) '+step69("N9",L)+'</div></div>';
+ h+=face69('nba:'+pl.id,tm.team.logo)+'</div>'+attr69('nba:'+pl.id);
+ h+=mets69(vals,L)+chart69(vals,meta,L);
+ h+='<div class="pj69-price"><b>Cuota de casa</b><span>No verificada (sin fuente gratuita)</span></div>';
+ var outs=N9.gm[e.id].inj.map(function(i){return i.n});var others=N9.gm[e.id].pl.filter(function(x){return x.id!=pl.id&&outs.indexOf(x.n)<0}).slice(0,3);
+ if(others.length){
+  h+='<div style="margin-top:10px"><small>Más jugadores del partido</small>';
+  others.forEach(function(o){var rw=N9.logs[o.id];if(!rw){n9log(o.id);return}
+   if(rw=="loading"||rw=="err"||!rw.length)return;
+   var vs=rw.map(function(r){return n9val(r.d,N9.stat)}),al=autoL(vs),hh=vs.slice(0,10).filter(function(v){return v>al}).length;
+   h+='<div class="pj69-row"><div><b>'+esc(o.n)+'</b><small style="display:block;letter-spacing:0;text-transform:none;font-weight:400;color:#d2bedf">Más de '+f1(al)+' · línea manual</small></div>'+mini69(vs,al)+'<strong>'+hh+'/'+Math.min(10,vs.length)+'</strong></div>'});
+  h+='</div>'}
+ h+='<div class="note" style="margin-top:8px">Historial y escudo: ESPN. Fotos: Wikimedia Commons (CC con atribución) cuando hay una verificada; si no, el escudo. Aciertos históricos observados, no una predicción. Ninguna apuesta es segura.</div></div>';
+ return h}
+function n9draw(){
+ var M=document.getElementById("main");if(!M||M.querySelector("[data-v69-root]"))return;
+ n9sb();
+ var h='<div data-v69-root="1"><div class="sec">Props de jugadores (NBA)</div><div style="margin:2px 0 4px"><span class="tg" onclick="document.body.classList.toggle(\'v69classic\');this.classList.toggle(\'on\')">Panel clásico: Polymarket, rival y más métricas</span></div>';
+ if(!N9.sb||!N9.sb.length){h+='<div class="note">'+(N9.sbL&&N9.sb?"No hay partidos de NBA hoy ni ayer en ESPN.":"Cargando partidos…")+'</div></div>';M.insertAdjacentHTML("beforeend",h);return}
+ h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'+N9.sb.map(function(e){var gi=n9gi(e);return '<span class="tg'+(N9.g==e.id?" on":"")+'" onclick="__N9.gm(\''+e.id+'\')">'+esc(gi.a.team.abbreviation)+" @ "+esc(gi.h.team.abbreviation)+(e.status.type.state=="post"?" ✓":"")+'</span>'}).join("")+'</div>';
+ var e=N9.sb.filter(function(x){return x.id==N9.g})[0];
+ if(!e){h+='<div class="note">Elige un partido para ver sus jugadores.</div></div>';M.insertAdjacentHTML("beforeend",h);return}
+ n9game(e);var g=N9.gm[e.id];
+ if(g.st=="loading")h+='<div class="note">Cargando jugadores y lesionados…</div>';
+ else if(g.st=="err"||!g.pl.length)h+='<div class="note">ESPN no da jugadores de este partido todavía.</div>';
+ else{
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap">'+g.pl.map(function(p){var out=g.inj.some(function(i){return i.n==p.n});return '<span class="tg'+(N9.pl==p.id?" on":"")+'" onclick="__N9.pl(\''+p.id+'\')">'+esc(p.n)+' <small>'+esc(p.tm)+'</small>'+(out?' <small style="color:#ff9b52">baja</small>':"")+'</span>'}).join("")+'</div>';
+  h+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">'+Object.keys(N9S).map(function(s){return '<span class="tg'+(s==N9.stat?" on":"")+'" onclick="__N9.st(\''+s+'\')">'+s+'</span>'}).join("")+'</div>';
+  if(g.inj.length)h+='<div class="note" style="margin-top:8px"><b>Lesionados:</b> '+g.inj.map(function(i){return esc(i.n)+" ("+esc(i.tm)+", "+esc(i.s)+")"}).join(" · ")+'</div>';
+ }
+ h+='</div>';M.insertAdjacentHTML("beforeend",h);
+ if(e&&g.pl&&g.pl.length&&N9.pl){var pl=g.pl.filter(function(x){return x.id==N9.pl})[0];if(pl){n9log(pl.id);var c=n9card(e,pl);if(c)M.insertAdjacentHTML("beforeend",c)}}
+}
+window.__N9state=N9;window.__N9={gm:function(id){N9.g=id;N9.pl=null;render()},pl:function(id){N9.pl=id;N9.line=null;render()},st:function(s){N9.stat=s;N9.line=null;render()},ln:function(d){N9.line=Math.max(0.5,N9.line+d);render()}};
+
+/* ---------- Fútbol (arriba de la pestaña Jugadores existente) ---------- */
+var F9={ev:{},ev1:{},pl:null,tid:null,stat:"total_shots",line:null,lineFor:""};
+var F9S={total_shots:"Tiros",shots_on_target:"Tiros a puerta",goals:"Goles"};
+function f9evs(tid){if(F9.ev[tid])return;F9.ev[tid]="loading";
+ get(API+"events/?team_id="+tid+"&status=finished&limit=60",function(ok,t){
+  var m={};try{if(ok)(JSON.parse(t).results||[]).forEach(function(e){var home=e.home_team_id==tid;m[e.id]={o:home?e.away_team:e.home_team,d:e.event_date,s:e.season_id}})}catch(x){}
+  F9.ev[tid]=m;if(S.sel&&S.dtab=="jug")render()})}
+function f9ev1(tid,id){if(F9.ev1[id])return;F9.ev1[id]="loading";
+ get(API+"events/"+id+"/",function(ok,t){try{var e=JSON.parse(t);
+   F9.ev1[id]=ok&&e&&e.event_date?{o:e.home_team_id==tid?e.away_team:e.home_team,d:e.event_date,s:e.season_id}:null}catch(x){F9.ev1[id]=null}
+  if(S.sel&&S.dtab=="jug")render()})}
+function f9rows(tid,pid){var T=S.pl[tid];if(!T||!T.st)return null;var a=T.st[pid];if(!a||!a.rows)return null;
+ return a.rows.filter(function(z){return z.minutes_played>0}).slice(0,10)}
+function f9data(tid,pid,e){
+ var rows=f9rows(tid,pid);if(!rows)return null;
+ var m=F9.ev[tid],out=[],loading=false;
+ rows.forEach(function(r){
+  var x=m&&m!="loading"?m[r.event_id]:null;
+  if(!x){var y=F9.ev1[r.event_id];
+   if(y===undefined){f9ev1(tid,r.event_id);loading=true;return}
+   if(y=="loading"){loading=true;return}
+   x=y}
+  if(x&&x.d)out.push({r:r,o:String(x.o||"···").slice(0,3).toUpperCase(),d:x.d,s:x.s})});
+ if(loading)return {loading:true};
+ var se=F9.ev1[e.id];
+ if(se===undefined){f9ev1(e.home_team_id,e.id);return {loading:true}}
+ if(se=="loading")return {loading:true};
+ var sid=e.season_id!=null?e.season_id:(se&&se.s!=null?se.s:null);
+ if(sid==null)return {rows:[]};
+ var max=new Date(e.event_date).getTime()+2*864e5;
+ out=out.filter(function(z){var t=new Date(z.d).getTime();return z.s===sid&&t<=max});
+ return {rows:out}}
+function f9list(e){
+ var out=[],loading=false;
+ [e.home_team_id,e.away_team_id].forEach(function(tid){var T=S.pl[tid];if(!T||!T.sq)return;
+  var ps=T.sq.filter(function(x){return x.availability!="injured"&&x.position!="G"});
+  ps=ps.map(function(x){var d=f9data(tid,x.id,e);if(d&&d.loading){loading=true;return null}
+   return d&&d.rows.length?{x:x,tid:tid,data:d.rows,min:d.rows.reduce(function(a,b){return a+b.r.minutes_played},0)}:null}).filter(Boolean);
+  ps.sort(function(a,b){return (RK69[a.x.position]!=null?RK69[a.x.position]:3)-(RK69[b.x.position]!=null?RK69[b.x.position]:3)||b.min-a.min});
+  out=out.concat(ps.slice(0,8))});
+ return {loading:loading,list:out}}
+var RK69={F:0,M:1,D:2};
+function f9card(e){
+ [e.home_team_id,e.away_team_id].forEach(f9evs);
+ var R=f9list(e);
+ var h='<div class="sec">Props de jugador · últimos 10</div>';
+ var h0='<div style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0">'+Object.keys(F9S).map(function(s){return '<span class="tg'+(s==F9.stat?" on":"")+'" onclick="__F9.st(\''+s+'\')">'+({"total_shots":"Tiros","shots_on_target":"A puerta","goals":"Goles"})[s]+'</span>'}).join("")+'</div>';
+ if(R.loading)return h+'<div class="note">Cargando jugadores y rivales (BSD)…</div>';
+ var L9=R.list;
+ if(!L9.length)return h+'<div class="note">BSD no tiene partidos de esta temporada para los jugadores de este partido.</div>'+h0;
+ if(!F9.pl||!L9.some(function(q){return q.tid==F9.tid&&q.x.id==F9.pl})){F9.tid=L9[0].tid;F9.pl=L9[0].x.id;F9.line=null}
+ h+='<div style="display:flex;gap:6px;flex-wrap:wrap">'+L9.map(function(q){var sel=q.x.id==F9.pl&&q.tid==F9.tid;
+  return '<span class="tg'+(sel?" on":"")+'" onclick="__F9.pl('+q.tid+','+q.x.id+')">'+esc(q.x.short_name||q.x.name)+' <small>'+esc(q.tid==e.home_team_id?e.home_team.slice(0,3).toUpperCase():e.away_team.slice(0,3).toUpperCase())+'</small></span>'}).join("")+'</div>'+h0;
+ var q=L9.filter(function(z){return z.x.id==F9.pl&&z.tid==F9.tid})[0];
+ var vals=q.data.map(function(z){return +z.r[F9.stat]||0}),meta=q.data.map(function(z){return{o:z.o,d:z.d}});
+ if(F9.line==null||F9.lineFor!=q.tid+"|"+q.x.id+F9.stat){F9.line=autoL(vals);F9.lineFor=q.tid+"|"+q.x.id+F9.stat}
+ var L=F9.line,tn=q.tid==e.home_team_id?e.home_team:e.away_team,pos={G:"Portero",D:"Defensa",M:"Centrocampista",F:"Delantero"}[q.x.position]||"";
+ h+='<div class="pj69" data-v69card="fut"><div class="pj69-head"><div><small>'+esc(tn)+' · '+esc(pos)+'</small><h3>'+esc(q.x.name)+'</h3><div class="pj69-sub">'+esc(F9S[F9.stat])+' · Más de '+f1(L)+'</div><div style="font-size:10px;color:#dfcdee;margin-top:4px">Línea manual (no es de ninguna casa) '+step69("F9",L)+'</div></div>';
+ h+=face69('fut:'+q.x.id,PX+'/img/team/'+q.tid+'/')+'</div>'+attr69('fut:'+q.x.id);
+ h+=mets69(vals,L)+chart69(vals,meta,L);
+ h+='<div class="pj69-price"><b>Cuota de casa</b><span>No verificada (sin fuente gratuita)</span></div>';
+ var others=L9.filter(function(z){return !(z.x.id==q.x.id&&z.tid==q.tid)}).slice(0,3);
+ if(others.length){h+='<div style="margin-top:10px"><small>Más jugadores del partido</small>';
+  others.forEach(function(o){var vs=o.data.map(function(z){return +z.r[F9.stat]||0}),al=autoL(vs),hh=vs.filter(function(v){return v>al}).length;
+   h+='<div class="pj69-row"><div><b>'+esc(o.x.short_name||o.x.name)+'</b><small style="display:block;letter-spacing:0;text-transform:none;font-weight:400;color:#d2bedf">Más de '+f1(al)+' · línea manual</small></div>'+mini69(vs,al)+'<strong>'+hh+'/'+vs.length+'</strong></div>'});
+  h+='</div>'}
+ h+='<div class="note" style="margin-top:8px">Historial: BSD, solo partidos con minutos de esta temporada en esta competición ('+vals.length+' en la muestra). Fotos: Wikimedia Commons (CC con atribución) cuando hay una verificada; si no, el escudo. Aciertos históricos observados, no una predicción. Ninguna apuesta es segura.</div></div>';
+ return h}
+window.__F9={pl:function(t,id){F9.tid=t;F9.pl=id;F9.line=null;render()},st:function(s){F9.stat=s;F9.line=null;render()},ln:function(d){F9.line=Math.max(0.5,F9.line+d);render()}};
+var _pv69=playersV;playersV=function(e){var h="";try{if(e&&e.league_id!=null)h=f9card(e)}catch(x){}return h+_pv69(e)};
+
+var prior69=render;
+render=function(){prior69();try{if(S.tab=="nba"&&!S.sel)n9draw()}catch(x){}};
+})();
+</script>
+
 </body></html>
 <script>
 /* v64 (aditivo): la tarjeta "Tarjetas por jugador" ya no se queda cargando.
