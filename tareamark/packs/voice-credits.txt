@@ -1,0 +1,3 @@
+Spanish voice: Piper es_ES-sharvard-medium, Spanish Harvard (SHARVARD) Sentences, University of Edinburgh, CC BY 3.0. Original corpus: https://datashare.ed.ac.uk/handle/10283/574 ; licence: https://creativecommons.org/licenses/by/3.0/ ; voice model: https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/sharvard/medium/MODEL_CARD .
+English voice: Piper en_GB-alba-medium, Alba corpus, University of Edinburgh, CC BY 4.0. Model and dataset attribution: https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/alba/medium/MODEL_CARD ; licence: https://creativecommons.org/licenses/by/4.0/ .
+Audio was generated from the app's original scripts, adjusted for pace and volume and encoded as MP3. No corpus recordings are bundled.
